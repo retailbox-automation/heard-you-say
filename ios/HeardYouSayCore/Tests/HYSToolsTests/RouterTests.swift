@@ -17,6 +17,7 @@ private actor ScriptedModel: SentenceModel {
     let source: InferenceSource
     let steps: [Step]
     private(set) var prompts: [String] = []
+    private(set) var calls: [String] = []
 
     init(_ source: InferenceSource, _ steps: [Step]) {
         self.source = source
@@ -27,6 +28,7 @@ private actor ScriptedModel: SentenceModel {
 
     func respond(to prompt: String, instructions: String, tools: [any Tool]) async throws -> InferenceSource {
         prompts.append(prompt)
+        calls.append("tools")
         for s in steps {
             switch s {
             case let .add(item, price, unit, qty):
@@ -47,6 +49,7 @@ private actor ScriptedModel: SentenceModel {
 
     func spans(for prompt: String, instructions: String) async throws -> ([ModelSpan], InferenceSource) {
         prompts.append(prompt)
+        calls.append("spans")
         var out: [ModelSpan] = []
         for s in steps {
             switch s {
@@ -163,5 +166,15 @@ struct RouterTests {
         let r = await parser(.toolsSpan, device: device, cloud: cloud).parse(vanity)
         #expect(r.escalated)
         #expect(r.lines.map(\.price) == [4200])
+    }
+
+    @Test func cloudReParseUsesOneGuidedGenerationCallEvenInToolsMode() async {
+        // Core measurement: tools cost two cloud requests per sentence (tool turn + final answer), a JSON schema one.
+        let device = ScriptedModel(.device, [.add(item: "shower door", price: "eight-fifty", unit: "ft")])
+        let cloud = ScriptedModel(.cloud("m"), [.add(item: "shower door", price: "eight-fifty")])
+        let r = await parser(.toolsSpan, device: device, cloud: cloud).parse(shower)
+        #expect(r.escalated)
+        #expect(await device.calls == ["tools"])
+        #expect(await cloud.calls == ["spans"])
     }
 }

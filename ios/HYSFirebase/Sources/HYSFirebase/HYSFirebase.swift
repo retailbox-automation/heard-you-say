@@ -1,0 +1,114 @@
+import FirebaseAILogic
+import FirebaseAppCheck
+import FirebaseCore
+import FirebaseRemoteConfig
+import Foundation
+import FoundationModels
+import HYSCore
+import HYSTools
+
+/// Apple's on-device model as reported in `GenerateContentResponse.modelVersion` by Firebase AI Logic.
+let appleOnDeviceModelVersion = "apple-foundation-models-system-language-model"
+
+/// Who answered, from the response's model version (R2: iOS reports the cloud model name or the Apple model).
+func inferenceSource(modelVersion: String?, fallbackCloudModel: String) -> InferenceSource {
+    guard let v = modelVersion, !v.isEmpty else { return .cloud(fallbackCloudModel) }
+    return v == appleOnDeviceModelVersion ? .device : .cloud(v)
+}
+
+/// A `SentenceModel` that goes through Firebase AI Logic.
+/// - `hybrid`: `HybridModel(primary: Apple Foundation Models on the device, secondary: Gemini in the cloud)`;
+///   the cloud answers only when the on-device model is unavailable.
+/// - `cloudOnly`: Gemini through AI Logic (used by the router for a weak device answer).
+public struct FirebaseSentenceModel: SentenceModel {
+    public enum Kind: Sendable { case hybrid, cloudOnly }
+
+    let ai: FirebaseAI
+    let kind: Kind
+    let cloudModel: String
+
+    public init(ai: FirebaseAI, kind: Kind, cloudModel: String) {
+        self.ai = ai
+        self.kind = kind
+        self.cloudModel = cloudModel
+    }
+
+    var provider: any LanguageModelProvider {
+        switch kind {
+        case .hybrid: .hybridModel(primary: .systemModel(), secondary: .geminiModel(name: cloudModel))
+        case .cloudOnly: .geminiModel(name: cloudModel)
+        }
+    }
+
+    public func respond(to prompt: String, instructions: String, tools: [any FoundationModels.Tool]) async throws -> InferenceSource {
+        let session = ai.generativeModelSession(model: provider, tools: tools, instructions: instructions)
+        let r = try await session.respond(to: prompt)
+        return inferenceSource(modelVersion: r.rawResponse.modelVersion, fallbackCloudModel: cloudModel)
+    }
+
+    public func spans(for prompt: String, instructions: String) async throws -> ([ModelSpan], InferenceSource) {
+        let session = ai.generativeModelSession(model: provider, instructions: instructions)
+        let r = try await session.respond(to: prompt, generating: SpanList.self)
+        return (r.content.modelSpans, inferenceSource(modelVersion: r.rawResponse.modelVersion, fallbackCloudModel: cloudModel))
+    }
+}
+
+/// FirebaseOptions from the project's public web config (firebase/web-config.json). The iOS app uses its own
+/// GoogleService-Info.plist once it is registered; command-line checks on the Mac use this.
+public func firebaseOptions(webConfigJSON data: Data) throws -> FirebaseOptions {
+    let cfg = (try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]).compactMapValues { $0 as? String }
+    guard let appId = cfg["appId"], let sender = cfg["messagingSenderId"] else {
+        throw NSError(domain: "HYSFirebase", code: 1, userInfo: [NSLocalizedDescriptionKey: "web config lacks appId or messagingSenderId"])
+    }
+    let o = FirebaseOptions(googleAppID: appId, gcmSenderID: sender)
+    o.apiKey = cfg["apiKey"]
+    o.projectID = cfg["projectId"]
+    o.storageBucket = cfg["storageBucket"]
+    return o
+}
+
+/// Configures Firebase. `appCheckDebug` installs the App Check debug provider (development only; the debug
+/// token is registered in the Firebase project and kept outside the repository). Must run before
+/// any Firebase call.
+public func configureFirebase(options: FirebaseOptions? = nil, appCheckDebug: Bool) {
+    if appCheckDebug { AppCheck.setAppCheckProviderFactory(AppCheckDebugProviderFactory()) }
+    if let options { FirebaseApp.configure(options: options) } else { FirebaseApp.configure() }
+}
+
+/// Remote Config defaults, from the code defaults (same keys as remoteconfig.template.json).
+public func remoteConfigDefaults() -> [String: String] {
+    let d = HYSConfig.default
+    let rules = (try? String(decoding: JSONEncoder().encode(d.plausibility), as: UTF8.self)) ?? "{}"
+    return [
+        HYSConfig.Key.parseMode: d.parseMode.rawValue,
+        HYSConfig.Key.cloudModel: d.cloudModel,
+        HYSConfig.Key.compareModel: d.compareModel,
+        HYSConfig.Key.cloudEnabled: d.cloudEnabled ? "true" : "false",
+        HYSConfig.Key.cloudConfidenceThreshold: String(d.cloudConfidenceThreshold),
+        HYSConfig.Key.plausibilityRules: rules,
+    ]
+}
+
+/// Fetches Remote Config and returns the app config; any failure keeps the defaults (works offline).
+public func fetchConfig() async -> (config: HYSConfig, problems: [String]) {
+    let rc = RemoteConfig.remoteConfig()
+    rc.setDefaults(remoteConfigDefaults() as [String: NSObject])
+    var problems: [String] = []
+    do { _ = try await rc.fetchAndActivate() } catch { problems.append("fetch: \(error.localizedDescription)") }
+    var values: [String: String] = [:]
+    for k in remoteConfigDefaults().keys {
+        values[k] = rc.configValue(forKey: k).stringValue
+    }
+    let c = HYSConfig(remoteValues: values, problems: &problems)
+    return (c, problems)
+}
+
+/// The sentence router wired to Firebase AI Logic: hybrid model first, cloud-only re-parse for a weak answer.
+public func makeSentenceParser(config: HYSConfig, cloudAllowed: @escaping @Sendable () -> Bool) -> SentenceParser {
+    let ai = FirebaseAI.firebaseAI(backend: .googleAI())
+    return SentenceParser(
+        config: config,
+        device: FirebaseSentenceModel(ai: ai, kind: .hybrid, cloudModel: config.cloudModel),
+        cloud: FirebaseSentenceModel(ai: ai, kind: .cloudOnly, cloudModel: config.cloudModel),
+        cloudAllowed: cloudAllowed)
+}

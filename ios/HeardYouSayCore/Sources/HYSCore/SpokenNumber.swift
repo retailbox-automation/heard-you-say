@@ -118,7 +118,7 @@ private struct Parser {
         }
     }
 
-    func isThousandWord(_ i: Int) -> Bool { ["grand", "k", "thousand"].contains(tok(i) ?? "") }
+    func isThousandWord(_ i: Int) -> Bool { ["grand", "k", "large", "thousand"].contains(tok(i) ?? "") }
     func isDollarWord(_ i: Int) -> Bool { ["buck", "bucks", "dollar", "dollars"].contains(tok(i) ?? "") }
     func isCents(_ i: Int) -> Bool { tok(i) == "cents" || tok(i) == "cent" }
 
@@ -185,6 +185,12 @@ private struct Parser {
                 cur *= 100
                 scaled = true
                 j += 1
+                // "a hundred and a quarter" = 125 (as the contractors in the measured set mean it)
+                if let hf = fraction(j) {
+                    cur += Int(hf * 100)
+                    j += 3
+                    continue
+                }
                 if tok(j) == "and", small(j + 1) != nil { j += 1 }
                 if let r = small(j) {
                     cur += r.v
@@ -226,7 +232,7 @@ private struct Parser {
             value += f
             j += 3
         }
-        if tok(j) == "grand" || tok(j) == "k" {
+        if tok(j) == "grand" || tok(j) == "k" || tok(j) == "large" {
             value *= 1000
             j += 1
             if let f2 = fraction(j) {

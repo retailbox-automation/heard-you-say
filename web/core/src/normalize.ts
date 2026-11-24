@@ -91,7 +91,7 @@ class Parser {
 
   private thousandWord(i: number): boolean {
     const w = this.tok(i);
-    return w === "grand" || w === "k" || w === "thousand";
+    return w === "grand" || w === "k" || w === "large" || w === "thousand";
   }
 
   /** Dollars-and-cents tail after "buck(s)" / "dollar(s)". */
@@ -170,6 +170,13 @@ class Parser {
         cur *= 100;
         scaled = true;
         j++;
+        // "a hundred and a quarter" = 125 (as the contractors in the measured set mean it)
+        const hf = this.isFraction(j);
+        if (hf !== null) {
+          cur += hf * 100;
+          j += 3;
+          continue;
+        }
         if (this.tok(j) === "and" && this.small(j + 1)) j++;
         const r = this.small(j);
         if (r) {
@@ -216,7 +223,7 @@ class Parser {
       value += frac;
       j += 3;
     }
-    if (this.tok(j) === "grand" || this.tok(j) === "k") {
+    if (this.tok(j) === "grand" || this.tok(j) === "k" || this.tok(j) === "large") {
       value *= 1000;
       j++;
       const f2 = this.isFraction(j);

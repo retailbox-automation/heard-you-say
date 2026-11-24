@@ -1,79 +1,639 @@
 {
   "about": "Spoken price phrases and the numbers they mean. Both normalizers (Swift HYSCore.SpokenNumber and TypeScript web/core normalize.ts) run these same cases. Sentences marked src=holdout/phrases/asr come from the synthetic walkthrough sets measured in this project (docs/core/heard-you-say, HYS1); 'asr' rows are the on-device speech-to-text output for those sentences, kept verbatim including recognition errors.",
   "span": [
-    { "words": "forty-two hundred", "unit": "lump", "value": 4200 },
-    { "words": "three-fifty", "unit": "lump", "value": 350 },
-    { "words": "three-fifty", "unit": "each", "value": 350 },
-    { "words": "three-fifty", "unit": "ft", "value": 3.5 },
-    { "words": "fourteen", "unit": "ft", "value": 14 },
-    { "words": "twelve fifty", "unit": "lump", "value": 1250 },
-    { "words": "twelve fifty", "unit": "ft", "value": 12.5 },
-    { "words": "eight-fifty", "unit": "ft", "value": 8.5 },
-    { "words": "eight-fifty", "unit": "lump", "value": 850 },
-    { "words": "eighteen-five", "unit": "lump", "value": 18500 },
-    { "words": "eight-five", "unit": "lump", "value": 8500 },
-    { "words": "eighty-five hundred", "unit": "lump", "value": 8500 },
-    { "words": "eight thousand five hundred", "unit": "lump", "value": 8500 },
-    { "words": "twenty-six hundred", "unit": "lump", "value": 2600 },
-    { "words": "a hundred and fifty", "unit": "lump", "value": 150 },
-    { "words": "one-ninety", "unit": "lump", "value": 190 },
-    { "words": "two seventy-five", "unit": "lump", "value": 275 },
-    { "words": "two seventy-five", "unit": "sq ft", "value": 2.75 },
-    { "words": "forty-two fifty", "unit": "lump", "value": 4250 },
-    { "words": "nine ninety-nine", "unit": "lump", "value": 999 },
-    { "words": "sixteen hundred", "unit": "lump", "value": 1600 },
-    { "words": "twenty-two thousand five hundred", "unit": "lump", "value": 22500 },
-    { "words": "a grand", "unit": "lump", "value": 1000 },
-    { "words": "a grand and a half", "unit": "lump", "value": 1500 },
-    { "words": "two and a half grand", "unit": "lump", "value": 2500 },
-    { "words": "twelve grand", "unit": "lump", "value": 12000 },
-    { "words": "four point five grand", "unit": "lump", "value": 4500 },
-    { "words": "half a grand", "unit": "lump", "value": 500 },
-    { "words": "a buck-fifty", "unit": "sq ft", "value": 1.5 },
-    { "words": "a buck and a quarter", "unit": "ft", "value": 1.25 },
-    { "words": "three and a quarter", "unit": "sq ft", "value": 3.25 },
-    { "words": "two and a quarter", "unit": "ft", "value": 2.25 },
-    { "words": "sixty bucks", "unit": "lump", "value": 60 },
-    { "words": "fifteen hundred bucks", "unit": "lump", "value": 1500 },
-    { "words": "two dollars and fifty cents", "unit": "sq ft", "value": 2.5 },
-    { "words": "eighty-five", "unit": "lump", "value": 85 },
-    { "words": "$4,200", "unit": "lump", "value": 4200 },
-    { "words": "4200", "unit": "lump", "value": 4200 },
-    { "words": "1,250.00", "unit": "lump", "value": 1250 },
-    { "words": "12.50", "unit": "ft", "value": 12.5 },
-    { "words": "2 grand", "unit": "lump", "value": 2000 },
-    { "words": "12k", "unit": "lump", "value": 12000 },
-    { "words": "$12K", "unit": "lump", "value": 12000 },
-    { "words": "850", "unit": "ft", "value": 850 },
-    { "words": "two-fifty... no, two and a quarter", "unit": "ft", "value": 2.25 },
-    { "words": "three hundred, no wait, three-fifty", "unit": "lump", "value": 350 },
-    { "words": "tile", "unit": "lump", "value": null },
-    { "words": "", "unit": "lump", "value": null }
+    {
+      "words": "forty-two hundred",
+      "unit": "lump",
+      "value": 4200
+    },
+    {
+      "words": "three-fifty",
+      "unit": "lump",
+      "value": 350
+    },
+    {
+      "words": "three-fifty",
+      "unit": "each",
+      "value": 350
+    },
+    {
+      "words": "three-fifty",
+      "unit": "ft",
+      "value": 3.5
+    },
+    {
+      "words": "fourteen",
+      "unit": "ft",
+      "value": 14
+    },
+    {
+      "words": "twelve fifty",
+      "unit": "lump",
+      "value": 1250
+    },
+    {
+      "words": "twelve fifty",
+      "unit": "ft",
+      "value": 12.5
+    },
+    {
+      "words": "eight-fifty",
+      "unit": "ft",
+      "value": 8.5
+    },
+    {
+      "words": "eight-fifty",
+      "unit": "lump",
+      "value": 850
+    },
+    {
+      "words": "eighteen-five",
+      "unit": "lump",
+      "value": 18500
+    },
+    {
+      "words": "eight-five",
+      "unit": "lump",
+      "value": 8500
+    },
+    {
+      "words": "eighty-five hundred",
+      "unit": "lump",
+      "value": 8500
+    },
+    {
+      "words": "eight thousand five hundred",
+      "unit": "lump",
+      "value": 8500
+    },
+    {
+      "words": "twenty-six hundred",
+      "unit": "lump",
+      "value": 2600
+    },
+    {
+      "words": "a hundred and fifty",
+      "unit": "lump",
+      "value": 150
+    },
+    {
+      "words": "one-ninety",
+      "unit": "lump",
+      "value": 190
+    },
+    {
+      "words": "two seventy-five",
+      "unit": "lump",
+      "value": 275
+    },
+    {
+      "words": "two seventy-five",
+      "unit": "sq ft",
+      "value": 2.75
+    },
+    {
+      "words": "forty-two fifty",
+      "unit": "lump",
+      "value": 4250
+    },
+    {
+      "words": "nine ninety-nine",
+      "unit": "lump",
+      "value": 999
+    },
+    {
+      "words": "sixteen hundred",
+      "unit": "lump",
+      "value": 1600
+    },
+    {
+      "words": "twenty-two thousand five hundred",
+      "unit": "lump",
+      "value": 22500
+    },
+    {
+      "words": "a grand",
+      "unit": "lump",
+      "value": 1000
+    },
+    {
+      "words": "a grand and a half",
+      "unit": "lump",
+      "value": 1500
+    },
+    {
+      "words": "two and a half grand",
+      "unit": "lump",
+      "value": 2500
+    },
+    {
+      "words": "twelve grand",
+      "unit": "lump",
+      "value": 12000
+    },
+    {
+      "words": "four point five grand",
+      "unit": "lump",
+      "value": 4500
+    },
+    {
+      "words": "half a grand",
+      "unit": "lump",
+      "value": 500
+    },
+    {
+      "words": "a buck-fifty",
+      "unit": "sq ft",
+      "value": 1.5
+    },
+    {
+      "words": "a buck and a quarter",
+      "unit": "ft",
+      "value": 1.25
+    },
+    {
+      "words": "three and a quarter",
+      "unit": "sq ft",
+      "value": 3.25
+    },
+    {
+      "words": "two and a quarter",
+      "unit": "ft",
+      "value": 2.25
+    },
+    {
+      "words": "sixty bucks",
+      "unit": "lump",
+      "value": 60
+    },
+    {
+      "words": "fifteen hundred bucks",
+      "unit": "lump",
+      "value": 1500
+    },
+    {
+      "words": "two dollars and fifty cents",
+      "unit": "sq ft",
+      "value": 2.5
+    },
+    {
+      "words": "eighty-five",
+      "unit": "lump",
+      "value": 85
+    },
+    {
+      "words": "$4,200",
+      "unit": "lump",
+      "value": 4200
+    },
+    {
+      "words": "4200",
+      "unit": "lump",
+      "value": 4200
+    },
+    {
+      "words": "1,250.00",
+      "unit": "lump",
+      "value": 1250
+    },
+    {
+      "words": "12.50",
+      "unit": "ft",
+      "value": 12.5
+    },
+    {
+      "words": "2 grand",
+      "unit": "lump",
+      "value": 2000
+    },
+    {
+      "words": "12k",
+      "unit": "lump",
+      "value": 12000
+    },
+    {
+      "words": "$12K",
+      "unit": "lump",
+      "value": 12000
+    },
+    {
+      "words": "850",
+      "unit": "ft",
+      "value": 850
+    },
+    {
+      "words": "two-fifty... no, two and a quarter",
+      "unit": "ft",
+      "value": 2.25
+    },
+    {
+      "words": "three hundred, no wait, three-fifty",
+      "unit": "lump",
+      "value": 350
+    },
+    {
+      "words": "tile",
+      "unit": "lump",
+      "value": null
+    },
+    {
+      "words": "",
+      "unit": "lump",
+      "value": null
+    },
+    {
+      "words": "five large",
+      "unit": "lump",
+      "value": 5000
+    },
+    {
+      "words": "a hundred and a quarter",
+      "unit": "lump",
+      "value": 125
+    },
+    {
+      "words": "two-ten",
+      "unit": "lump",
+      "value": 210
+    },
+    {
+      "words": "one-ten",
+      "unit": "lump",
+      "value": 110
+    }
   ],
   "sentence": [
-    { "id": "X001", "src": "holdout", "text": "Fence is thirty-five a foot, call it a hundred and fifty feet.", "amounts": [[35, "ft", null], [150, null, "ft"]] },
-    { "id": "X003", "src": "holdout", "text": "Plus or minus, like, five to six thousand for the deck.", "amounts": [[5000, null, null], [6000, null, null]] },
-    { "id": "X004", "src": "holdout", "text": "Windows are, uh, sixteen hundred, and the exterior trim, call it five-fifty.", "amounts": [[1600, null, null], [550, null, null]] },
-    { "id": "X005", "src": "holdout", "text": "Thirty-one hundred for the shower pan, all in.", "amounts": [[3100, null, null]] },
-    { "id": "X008", "src": "holdout", "text": "I'll throw in the door stops.", "amounts": [] },
-    { "id": "X009", "src": "holdout", "text": "Laminate's gonna be, uh, three and a quarter a square foot, and you've got like eight hundred square feet.", "amounts": [[3.25, "sq ft", null], [800, null, "sq ft"]] },
-    { "id": "X011", "src": "holdout", "text": "So the furnace swap is eight-five.", "amounts": [[8500, null, null]] },
-    { "id": "X015", "src": "holdout", "text": "Paint's a buck-fifty a square foot, and it's twelve hundred square feet of wall.", "amounts": [[1.5, "sq ft", null], [1200, null, "sq ft"]] },
-    { "id": "X051", "src": "holdout", "text": "Furnace is eighty-five hundred, the thermostat, um, one-ninety.", "amounts": [[8500, null, null], [190, null, null]] },
-    { "id": "X099", "src": "holdout", "text": "Shower door, eight-fifty, towel bars, sixty bucks for the pair.", "amounts": [[850, null, null], [60, null, null]] },
-    { "id": "X109", "src": "holdout", "text": "Oh, the gutters are twenty-one hundred, and the downspouts, eight-fifty.", "amounts": [[2100, null, null], [850, null, null]] },
-    { "id": "X129", "src": "holdout", "text": "Baseboard's two-fifty a foot... no, two and a quarter a foot, and there's maybe sixty feet.", "amounts": [[2.5, "ft", null], [2.25, "ft", null], [60, null, "ft"]] },
-    { "id": "X139", "src": "holdout", "text": "Eighteen-five for the whole roof, tear-off and everything.", "amounts": [[18500, null, null]] },
-    { "id": "X142", "src": "holdout", "text": "Floor demo, a grand and a half, and then the sanding, seven hundred.", "amounts": [[1500, null, null], [700, null, null]] },
-    { "id": "BRIEF1", "src": "brief", "text": "Vanity and top, installed, forty-two hundred.", "amounts": [[4200, null, null]] },
-    { "id": "BRIEF2", "src": "brief", "text": "Tile is fourteen a foot, supply and install.", "amounts": [[14, "ft", null]] },
-    { "id": "RATE1", "src": "synthetic", "text": "Recessed cans are one-twenty-five each, eight of them.", "amounts": [[125, "each", null], [8, null, null]] },
-    { "id": "RATE2", "src": "synthetic", "text": "Labor is sixty-five an hour.", "amounts": [[65, "hour", null]] },
-    { "id": "RANGE1", "src": "synthetic", "text": "Somewhere between twelve and fifteen hundred for the vanity.", "amounts": [[1200, null, null], [1500, null, null]] },
-    { "id": "X001a", "src": "asr", "text": "Fence is 35 afoot. Call it 150 feet.", "amounts": [[35, "ft", null], [150, null, "ft"]] },
-    { "id": "X003a", "src": "asr", "text": "Plus or minus lie 5 to 6000 for the deck.", "amounts": [[5000, null, null], [6000, null, null]] },
-    { "id": "X051a", "src": "asr", "text": "Furnace is 8500, the thermostat, UM 190.", "amounts": [[8500, null, null], [190, null, null]] },
-    { "id": "H018a", "src": "asr", "text": "Base sports, 850 a foot, maybe 120 feet.", "amounts": [[850, "ft", null], [120, null, "ft"]] },
-    { "id": "X099a", "src": "asr", "text": "Shower door, 850, towel bars, 60 bucks for the fair.", "amounts": [[850, null, null], [60, null, null]] }
+    {
+      "id": "X001",
+      "src": "holdout",
+      "text": "Fence is thirty-five a foot, call it a hundred and fifty feet.",
+      "amounts": [
+        [
+          35,
+          "ft",
+          null
+        ],
+        [
+          150,
+          null,
+          "ft"
+        ]
+      ]
+    },
+    {
+      "id": "X003",
+      "src": "holdout",
+      "text": "Plus or minus, like, five to six thousand for the deck.",
+      "amounts": [
+        [
+          5000,
+          null,
+          null
+        ],
+        [
+          6000,
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "id": "X004",
+      "src": "holdout",
+      "text": "Windows are, uh, sixteen hundred, and the exterior trim, call it five-fifty.",
+      "amounts": [
+        [
+          1600,
+          null,
+          null
+        ],
+        [
+          550,
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "id": "X005",
+      "src": "holdout",
+      "text": "Thirty-one hundred for the shower pan, all in.",
+      "amounts": [
+        [
+          3100,
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "id": "X008",
+      "src": "holdout",
+      "text": "I'll throw in the door stops.",
+      "amounts": []
+    },
+    {
+      "id": "X009",
+      "src": "holdout",
+      "text": "Laminate's gonna be, uh, three and a quarter a square foot, and you've got like eight hundred square feet.",
+      "amounts": [
+        [
+          3.25,
+          "sq ft",
+          null
+        ],
+        [
+          800,
+          null,
+          "sq ft"
+        ]
+      ]
+    },
+    {
+      "id": "X011",
+      "src": "holdout",
+      "text": "So the furnace swap is eight-five.",
+      "amounts": [
+        [
+          8500,
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "id": "X015",
+      "src": "holdout",
+      "text": "Paint's a buck-fifty a square foot, and it's twelve hundred square feet of wall.",
+      "amounts": [
+        [
+          1.5,
+          "sq ft",
+          null
+        ],
+        [
+          1200,
+          null,
+          "sq ft"
+        ]
+      ]
+    },
+    {
+      "id": "X051",
+      "src": "holdout",
+      "text": "Furnace is eighty-five hundred, the thermostat, um, one-ninety.",
+      "amounts": [
+        [
+          8500,
+          null,
+          null
+        ],
+        [
+          190,
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "id": "X099",
+      "src": "holdout",
+      "text": "Shower door, eight-fifty, towel bars, sixty bucks for the pair.",
+      "amounts": [
+        [
+          850,
+          null,
+          null
+        ],
+        [
+          60,
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "id": "X109",
+      "src": "holdout",
+      "text": "Oh, the gutters are twenty-one hundred, and the downspouts, eight-fifty.",
+      "amounts": [
+        [
+          2100,
+          null,
+          null
+        ],
+        [
+          850,
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "id": "X129",
+      "src": "holdout",
+      "text": "Baseboard's two-fifty a foot... no, two and a quarter a foot, and there's maybe sixty feet.",
+      "amounts": [
+        [
+          2.5,
+          "ft",
+          null
+        ],
+        [
+          2.25,
+          "ft",
+          null
+        ],
+        [
+          60,
+          null,
+          "ft"
+        ]
+      ]
+    },
+    {
+      "id": "X139",
+      "src": "holdout",
+      "text": "Eighteen-five for the whole roof, tear-off and everything.",
+      "amounts": [
+        [
+          18500,
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "id": "X142",
+      "src": "holdout",
+      "text": "Floor demo, a grand and a half, and then the sanding, seven hundred.",
+      "amounts": [
+        [
+          1500,
+          null,
+          null
+        ],
+        [
+          700,
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "id": "BRIEF1",
+      "src": "brief",
+      "text": "Vanity and top, installed, forty-two hundred.",
+      "amounts": [
+        [
+          4200,
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "id": "BRIEF2",
+      "src": "brief",
+      "text": "Tile is fourteen a foot, supply and install.",
+      "amounts": [
+        [
+          14,
+          "ft",
+          null
+        ]
+      ]
+    },
+    {
+      "id": "RATE1",
+      "src": "synthetic",
+      "text": "Recessed cans are one-twenty-five each, eight of them.",
+      "amounts": [
+        [
+          125,
+          "each",
+          null
+        ],
+        [
+          8,
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "id": "RATE2",
+      "src": "synthetic",
+      "text": "Labor is sixty-five an hour.",
+      "amounts": [
+        [
+          65,
+          "hour",
+          null
+        ]
+      ]
+    },
+    {
+      "id": "RANGE1",
+      "src": "synthetic",
+      "text": "Somewhere between twelve and fifteen hundred for the vanity.",
+      "amounts": [
+        [
+          1200,
+          null,
+          null
+        ],
+        [
+          1500,
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "id": "X001a",
+      "src": "asr",
+      "text": "Fence is 35 afoot. Call it 150 feet.",
+      "amounts": [
+        [
+          35,
+          "ft",
+          null
+        ],
+        [
+          150,
+          null,
+          "ft"
+        ]
+      ]
+    },
+    {
+      "id": "X003a",
+      "src": "asr",
+      "text": "Plus or minus lie 5 to 6000 for the deck.",
+      "amounts": [
+        [
+          5000,
+          null,
+          null
+        ],
+        [
+          6000,
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "id": "X051a",
+      "src": "asr",
+      "text": "Furnace is 8500, the thermostat, UM 190.",
+      "amounts": [
+        [
+          8500,
+          null,
+          null
+        ],
+        [
+          190,
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "id": "H018a",
+      "src": "asr",
+      "text": "Base sports, 850 a foot, maybe 120 feet.",
+      "amounts": [
+        [
+          850,
+          "ft",
+          null
+        ],
+        [
+          120,
+          null,
+          "ft"
+        ]
+      ]
+    },
+    {
+      "id": "X099a",
+      "src": "asr",
+      "text": "Shower door, 850, towel bars, 60 bucks for the fair.",
+      "amounts": [
+        [
+          850,
+          null,
+          null
+        ],
+        [
+          60,
+          null,
+          null
+        ]
+      ]
+    }
   ]
 }

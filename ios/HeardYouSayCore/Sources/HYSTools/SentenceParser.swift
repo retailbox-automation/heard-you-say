@@ -89,7 +89,7 @@ public struct SentenceParser: Sendable {
 
         var deviceRun: Run?
         var deviceError: String?
-        do { deviceRun = try await run(device, sentence, checklist) } catch { deviceError = describe(error) }
+        do { deviceRun = try await run(device, sentence, checklist, mode: config.parseMode) } catch { deviceError = describe(error) }
 
         if let d = deviceRun, !needsCloud(d.outcomes, sentence) {
             return SentenceResult(outcomes: d.outcomes, source: d.source, escalated: false, deviceError: nil, cloudError: nil, checklist: d.checklist, milliseconds: ms())
@@ -98,7 +98,8 @@ public struct SentenceParser: Sendable {
         var cloudError: String?
         if config.cloudEnabled, let cloud, cloudAllowed() {
             do {
-                let c = try await run(cloud, sentence, checklist)
+                // One guided-generation call: tools would cost two cloud requests per sentence (core measurement).
+                let c = try await run(cloud, sentence, checklist, mode: .generableSpan)
                 return SentenceResult(outcomes: c.outcomes, source: c.source, escalated: deviceRun != nil, deviceError: deviceError,
                                       cloudError: nil, checklist: c.checklist, milliseconds: ms())
             } catch { cloudError = describe(error) }
@@ -122,10 +123,10 @@ public struct SentenceParser: Sendable {
         return outcomes.isEmpty && !SpokenNumber.amounts(in: sentence.text).isEmpty
     }
 
-    private func run(_ model: any SentenceModel, _ sentence: Sentence, _ checklist: Checklist?) async throws -> Run {
+    private func run(_ model: any SentenceModel, _ sentence: Sentence, _ checklist: Checklist?, mode: ParseMode) async throws -> Run {
         let collector = SentenceCollector(sentence: sentence, checklist: checklist)
         let source: InferenceSource
-        switch config.parseMode {
+        switch mode {
         case .toolsSpan:
             source = try await model.respond(to: sentence.text, instructions: Prompts.tools,
                                              tools: [AddLineItem(collector: collector), FlagUnclear(collector: collector), TickChecklist(collector: collector)])
