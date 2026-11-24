@@ -57,6 +57,26 @@ struct ConfigTests {
         #expect(c.cloudEnabled)
     }
 
+    @Test func onDeviceParsingDefaultsToToolsWithPriceWords() {
+        // A4 of the core measurement: our tools, the price as words, the number computed by code.
+        #expect(HYSConfig.default.parseMode == .toolsSpan)
+    }
+
+    @Test func checkingEveryPriceInTheCloudIsOffByDefault() {
+        #expect(HYSConfig.default.cloudCheckEveryPrice == false)
+    }
+
+    @Test func checkingEveryPriceInTheCloudCanBeSwitchedOnRemotely() throws {
+        #expect(try HYSConfig(remoteValues: ["cloud_check_every_price": "true"]).cloudCheckEveryPrice)
+    }
+
+    @Test func anUnreadableCheckEveryPriceSwitchStaysOff() {
+        var problems: [String] = []
+        let c = HYSConfig(remoteValues: ["cloud_check_every_price": "yes"], problems: &problems)
+        #expect(!c.cloudCheckEveryPrice)
+        #expect(problems == ["cloud_check_every_price"])
+    }
+
     @Test func remoteValuesOverrideDefaults() throws {
         let c = try HYSConfig(remoteValues: [
             "cloud_model": "gemini-3.8-flash",

@@ -25,6 +25,23 @@ describe("Remote Config — defaults in code equal the published template", () =
   });
 });
 
+describe("Remote Config — defaults chosen by the core measurement", () => {
+  it("on-device parsing defaults to tools with price words (A4)", () => {
+    expect(DEFAULT_CONFIG.parse_mode).toBe("tools_span");
+  });
+
+  it("checking every price in the cloud is off by default", () => {
+    expect(DEFAULT_CONFIG.cloud_check_every_price).toBe(false);
+  });
+
+  it("checking every price can be switched on remotely; an unreadable value stays off", () => {
+    expect(configFromRemote({ cloud_check_every_price: "true" }).config.cloud_check_every_price).toBe(true);
+    const r = configFromRemote({ cloud_check_every_price: "yes" });
+    expect(r.config.cloud_check_every_price).toBe(false);
+    expect(r.problems).toEqual(["cloud_check_every_price"]);
+  });
+});
+
 describe("Remote Config — kill switch", () => {
   it("an unreadable cloud switch turns the cloud off", () => {
     const r = configFromRemote({ cloud_enabled: "0" });

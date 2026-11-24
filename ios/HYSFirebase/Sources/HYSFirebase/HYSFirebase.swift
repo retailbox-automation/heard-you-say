@@ -86,6 +86,7 @@ public func remoteConfigDefaults() -> [String: String] {
         HYSConfig.Key.cloudModel: d.cloudModel,
         HYSConfig.Key.compareModel: d.compareModel,
         HYSConfig.Key.cloudEnabled: d.cloudEnabled ? "true" : "false",
+        HYSConfig.Key.cloudCheckEveryPrice: d.cloudCheckEveryPrice ? "true" : "false",
         HYSConfig.Key.cloudConfidenceThreshold: String(d.cloudConfidenceThreshold),
         HYSConfig.Key.plausibilityRules: rules,
     ]

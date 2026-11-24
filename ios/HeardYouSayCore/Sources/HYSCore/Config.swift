@@ -19,22 +19,26 @@ public struct HYSConfig: Sendable, Equatable {
     public var compareModel: String
     /// Master switch for every cloud call (the on-device path keeps working).
     public var cloudEnabled: Bool
+    /// Default of the homeowner's "Check prices in the cloud" switch. While the switch is off, sentence text
+    /// is never sent anywhere: questionable sentences get a "?" and an Ask-now card on the phone.
+    public var cloudCheckEveryPrice: Bool
     /// A sentence whose lowest line confidence is below this goes to the cloud (when enabled and allowed).
     public var cloudConfidenceThreshold: Double
     public var plausibility: PlausibilityRules
 
-    /// parse_mode default follows the core measurement (docs/core/heard-you-say/RESULT.md, HYS1):
-    /// the guided-generation span path with code guards is the measured leader; tools_span is the same
-    /// contract through tools and is not yet measured on its own.
+    /// parse_mode default follows the core measurement (variant A4: our own tools, the price handed over as
+    /// words, the number computed by code); it won on two independent sentence sets.
     public static let `default` = HYSConfig(
-        parseMode: .generableSpan, cloudModel: "gemini-3.5-flash-lite", compareModel: "gemini-3.5-flash-lite",
-        cloudEnabled: true, cloudConfidenceThreshold: 0.6, plausibility: .default)
+        parseMode: .toolsSpan, cloudModel: "gemini-3.5-flash-lite", compareModel: "gemini-3.5-flash-lite",
+        cloudEnabled: true, cloudCheckEveryPrice: false, cloudConfidenceThreshold: 0.6, plausibility: .default)
 
-    public init(parseMode: ParseMode, cloudModel: String, compareModel: String, cloudEnabled: Bool, cloudConfidenceThreshold: Double, plausibility: PlausibilityRules) {
+    public init(parseMode: ParseMode, cloudModel: String, compareModel: String, cloudEnabled: Bool, cloudCheckEveryPrice: Bool = false,
+                cloudConfidenceThreshold: Double, plausibility: PlausibilityRules) {
         self.parseMode = parseMode
         self.cloudModel = cloudModel
         self.compareModel = compareModel
         self.cloudEnabled = cloudEnabled
+        self.cloudCheckEveryPrice = cloudCheckEveryPrice
         self.cloudConfidenceThreshold = cloudConfidenceThreshold
         self.plausibility = plausibility
     }
@@ -44,6 +48,7 @@ public struct HYSConfig: Sendable, Equatable {
         public static let cloudModel = "cloud_model"
         public static let compareModel = "compare_model"
         public static let cloudEnabled = "cloud_enabled"
+        public static let cloudCheckEveryPrice = "cloud_check_every_price"
         public static let cloudConfidenceThreshold = "cloud_confidence_threshold"
         public static let plausibilityRules = "plausibility_rules"
     }
@@ -69,6 +74,15 @@ public struct HYSConfig: Sendable, Equatable {
             default:
                 c.cloudEnabled = false  // an unreadable kill switch fails closed
                 problems.append(Key.cloudEnabled)
+            }
+        }
+        if let s = v[Key.cloudCheckEveryPrice] {
+            switch s.lowercased() {
+            case "true": c.cloudCheckEveryPrice = true
+            case "false": c.cloudCheckEveryPrice = false
+            default:
+                c.cloudCheckEveryPrice = false  // unreadable: stays off
+                problems.append(Key.cloudCheckEveryPrice)
             }
         }
         if let s = v[Key.cloudConfidenceThreshold] {

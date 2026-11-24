@@ -11,15 +11,18 @@ export interface HysConfig {
   cloud_model: string;
   compare_model: string;
   cloud_enabled: boolean;
+  /** The homeowner's "Check prices in the cloud" switch, default value. Off: sentence text is never sent. */
+  cloud_check_every_price: boolean;
   cloud_confidence_threshold: number;
   plausibility_rules: Record<"ft" | "sq ft" | "each" | "hour" | "lump", PriceRange> & { items: Record<string, Record<string, PriceRange>> };
 }
 
 export const DEFAULT_CONFIG: HysConfig = {
-  parse_mode: "generable_span",
+  parse_mode: "tools_span",
   cloud_model: "gemini-3.5-flash-lite",
   compare_model: "gemini-3.5-flash-lite",
   cloud_enabled: true,
+  cloud_check_every_price: false,
   cloud_confidence_threshold: 0.6,
   plausibility_rules: {
     ft: { min: 0.5, max: 150 },
@@ -54,6 +57,14 @@ export function configFromRemote(values: Record<string, string>): { config: HysC
     else {
       config.cloud_enabled = false; // an unreadable kill switch fails closed
       problems.push("cloud_enabled");
+    }
+  }
+  if (v.cloud_check_every_price !== undefined) {
+    if (v.cloud_check_every_price === "true" || v.cloud_check_every_price === "false") {
+      config.cloud_check_every_price = v.cloud_check_every_price === "true";
+    } else {
+      config.cloud_check_every_price = false; // unreadable: stays off
+      problems.push("cloud_check_every_price");
     }
   }
   if (v.cloud_confidence_threshold !== undefined) {

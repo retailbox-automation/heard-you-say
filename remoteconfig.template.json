@@ -1,8 +1,8 @@
 {
   "parameters": {
     "parse_mode": {
-      "defaultValue": { "value": "generable_span" },
-      "description": "On-device parse: generable_span (one guided-generation call, model copies price words) or tools_span (own tools add_line_item / tick_checklist / flag_unclear). Default follows the core measurement.",
+      "defaultValue": { "value": "tools_span" },
+      "description": "On-device parse: tools_span (own tools add_line_item / tick_checklist / flag_unclear; the model copies the price words, code computes the number) or generable_span (one guided-generation call into spans). Default follows the core measurement (A4).",
       "valueType": "STRING"
     },
     "cloud_model": {
@@ -20,9 +20,14 @@
       "description": "Master switch for every cloud call. Off: the walkthrough still works on the phone.",
       "valueType": "BOOLEAN"
     },
+    "cloud_check_every_price": {
+      "defaultValue": { "value": "false" },
+      "description": "Default of the homeowner's 'Check prices in the cloud' switch. Off: no sentence text is sent; questionable sentences get a '?' and an Ask-now card on the phone. On: every sentence with a number is checked by cloud_model and a disagreement becomes an Ask-now card.",
+      "valueType": "BOOLEAN"
+    },
     "cloud_confidence_threshold": {
       "defaultValue": { "value": "0.6" },
-      "description": "A sentence whose lowest line confidence is below this is re-parsed in the cloud (text only, never audio).",
+      "description": "A line whose confidence is below this marks its sentence as questionable (a '?' on the phone; checked in the cloud only while the homeowner's switch is on).",
       "valueType": "NUMBER"
     },
     "plausibility_rules": {
