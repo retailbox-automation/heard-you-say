@@ -79,15 +79,17 @@ export function configFromRemote(values: Record<string, string>): { config: HysC
     }
   }
   if (v.cloud_enabled !== undefined) {
-    if (v.cloud_enabled === "true" || v.cloud_enabled === "false") config.cloud_enabled = v.cloud_enabled === "true";
+    const b = v.cloud_enabled.toLowerCase(); // as in Swift
+    if (b === "true" || b === "false") config.cloud_enabled = b === "true";
     else {
       config.cloud_enabled = false; // an unreadable kill switch fails closed
       problems.push("cloud_enabled");
     }
   }
   if (v.cloud_check_every_price !== undefined) {
-    if (v.cloud_check_every_price === "true" || v.cloud_check_every_price === "false") {
-      config.cloud_check_every_price = v.cloud_check_every_price === "true";
+    const b = v.cloud_check_every_price.toLowerCase();
+    if (b === "true" || b === "false") {
+      config.cloud_check_every_price = b === "true";
     } else {
       config.cloud_check_every_price = false; // unreadable: stays off
       problems.push("cloud_check_every_price");

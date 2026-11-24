@@ -38,7 +38,9 @@ enum Guards {
     /// Options and alternatives ("X or Y?", "either", "options", "more like") tie the items of a sentence
     /// together, so they always make every item of the sentence a question.
     nonisolated(unsafe) static let options = try! Regex(#"\boptions?\b|\beither\b|more like|\bor\b[^.?!]*\?"#).ignoresCase()
-    nonisolated(unsafe) static let includedFree = try! Regex(#"\bincluded\b|on me\b|no charge|throw (?:it|that|those|them) in|throw(?:ing)? in\b|that'?s nothing|\bfree\b"#).ignoresCase()
+    nonisolated(unsafe) static let includedFree = try! Regex(#"\bincluded\b|on me\b|no charge|throw (?:it|that|those|them) in|throw(?:ing)? in\b|that'?s nothing|\bfree\b(?!-)"#).ignoresCase()
+    /// Words that make an item free by themselves ("I'll throw it in"); "included" alone may belong to another price.
+    nonisolated(unsafe) static let freebie = try! Regex(#"on me\b|no charge|throw (?:it|that|those|them) in|throw(?:ing)? in\b|that'?s nothing|\bfree\b(?!-)"#).ignoresCase()
     nonisolated(unsafe) static let materialIn = try! Regex(#"supply and install|materials? included|parts and labou?r|with material|material and labou?r|boxes, doors"#).ignoresCase()
     nonisolated(unsafe) static let materialOut = try! Regex(#"labou?r only|you supply|you buy|just labou?r|you'?d provide|you pick it|material'?s on you|you'?d buy"#).ignoresCase()
     nonisolated(unsafe) static let correction = try! Regex(#"\bno\b|actually|scratch that|no wait|make it|i mean"#).ignoresCase()
@@ -96,8 +98,10 @@ public struct LineBuilder: Sendable {
             // The number: only from words that really are in the sentence.
             var pw = s.priceWords.trimmingCharacters(in: .whitespacesAndNewlines)
             if pw.contains(Guards.zeroPriceWords) {
-                // "No charge" stands for a $0 line only when the sentence itself says it is free or included.
-                guard text.contains(Guards.includedFree) else {
+                // "No charge" stands for a $0 line only when the sentence itself says it is free — or says
+                // "included" and holds no price ("Tile, materials included, eighteen hundred" is not free).
+                let money = amounts.filter { $0.measure == nil }
+                guard text.contains(Guards.freebie) || (text.contains(Guards.includedFree) && money.isEmpty) else {
                     out.append(ask(.priceNotHeard, "\(label): what was the price?"))
                     continue
                 }
@@ -107,8 +111,9 @@ public struct LineBuilder: Sendable {
             }
             var rescued = false
             let prices = amounts.filter { $0.measure == nil }
+            // Beside a measure, a price without its own unit is ambiguous ("800 square feet of tile, eight-fifty").
             if pw.isEmpty, s.kind != .excluded, prices.count == 1, let only = prices.first, !only.isRange,
-               !text.contains(Guards.includedFree) {
+               prices.count == amounts.count || only.unit != nil, !text.contains(Guards.includedFree) {
                 // No unclear words fired above, so the one firm price in the sentence ("eight hundred square feet"
                 // beside it is a measure) is this item's price.
                 pw = String(text[only.range])
@@ -288,11 +293,19 @@ func wordContains(_ hay: String, _ needle: String) -> Bool {
     !needle.isEmpty && " \(hay) ".contains(" \(needle) ")
 }
 
-/// Some word of the item (4-letter prefix) appears in the sentence. Speech errors keep prefixes
+/// Short words that say nothing about which work an item is ("vanity and top" ~ "demo and haul-away" is no match).
+let stopWords: Set<String> = ["and", "the", "for", "with", "new", "old", "all", "any", "our", "your", "its", "per", "one", "two", "that", "this"]
+
+/// Words of an item that name the work: 3+ letters, not a stop word.
+func contentWords(_ s: String) -> [String] {
+    norm(s).split(separator: " ").map(String.init).filter { $0.count >= 3 && !stopWords.contains($0) }
+}
+
+/// Some content word of the item (4-letter prefix) appears in the sentence. Speech errors keep prefixes
 /// often enough ("baseboards" → "Base sports").
 func mentioned(_ item: String, in flatSentence: String) -> Bool {
     let words = Set(flatSentence.split(separator: " ").map { String($0.prefix(4)) })
-    return norm(item).split(separator: " ").contains { $0.count >= 3 && words.contains(String($0.prefix(4))) }
+    return contentWords(item).contains { words.contains(String($0.prefix(4))) }
 }
 
 /// Text matching shared with the tools layer: does the sentence really contain these words?
@@ -304,8 +317,13 @@ public enum TextMatch {
 
     /// Two item names for the same work: some word of one shares its first four letters with a word of the
     /// other ("vanity and top" ~ "vanity", "baseboards" ~ "baseboard").
-    public static func sameItem(_ a: String, _ b: String) -> Bool {
-        mentioned(a, in: norm(b)) || mentioned(b, in: norm(a))
+    public static func sameItem(_ a: String, _ b: String) -> Bool { itemOverlap(a, b) > 0 }
+
+    /// How many content words two item names share (by 4-letter prefix): "floor tile" ~ "floor tile" 2,
+    /// ~ "wall tile" 1, "vanity and top" ~ "demo and haul away" 0.
+    public static func itemOverlap(_ a: String, _ b: String) -> Int {
+        let other = Set(contentWords(b).map { String($0.prefix(4)) })
+        return Set(contentWords(a).map { String($0.prefix(4)) }).filter(other.contains).count
     }
 
     /// True when `words` (after lowercasing and dropping punctuation) occur in `sentence`.

@@ -58,6 +58,8 @@ public enum CheckReason: String, Sendable, CaseIterable {
     case unclear
     /// R4: a rate outside its plausible range.
     case implausible
+    /// The cloud check read the sentence differently (the lines became Ask-now cards).
+    case cloudDisagrees = "cloud_disagrees"
 }
 
 public struct SentenceResult: Sendable {
@@ -95,27 +97,29 @@ public struct SentenceResult: Sendable {
 public struct SentenceParser: Sendable {
     public var config: HYSConfig
     public var device: any SentenceModel
+    /// First-pass model that may answer from the cloud (Firebase AI Logic HybridModel); used instead of `device`
+    /// only while sentence text may leave, decided per sentence.
+    public var hybrid: (any SentenceModel)?
     public var cloud: (any SentenceModel)?
     public var checkPricesInCloud: @Sendable () -> Bool
     public var cloudAllowed: @Sendable () -> Bool
 
-    public init(config: HYSConfig, device: any SentenceModel, cloud: (any SentenceModel)?,
+    public init(config: HYSConfig, device: any SentenceModel, hybrid: (any SentenceModel)? = nil, cloud: (any SentenceModel)?,
                 checkPricesInCloud: @escaping @Sendable () -> Bool, cloudAllowed: @escaping @Sendable () -> Bool) {
         self.config = config
         self.device = device
+        self.hybrid = hybrid
         self.cloud = cloud
         self.checkPricesInCloud = checkPricesInCloud
         self.cloudAllowed = cloudAllowed
     }
 
     /// The parser as the app wires it: the first pass may use the hybrid model (device first, cloud if the
-    /// device model is unavailable) only while sentence text may leave; otherwise the on-device-only model.
+    /// device model is unavailable) only while sentence text may leave — checked per sentence against the
+    /// current `config`, switch and network; otherwise the on-device-only model.
     public static func wired(config: HYSConfig, hybrid: any SentenceModel, localOnly: any SentenceModel, cloud: (any SentenceModel)?,
                              checkPricesInCloud: @escaping @Sendable () -> Bool, cloudAllowed: @escaping @Sendable () -> Bool) -> SentenceParser {
-        let enabled = config.cloudEnabled
-        let device = ConsentAwareModel(withCloud: hybrid, localOnly: localOnly,
-                                       cloudAllowed: { enabled && checkPricesInCloud() && cloudAllowed() })
-        return SentenceParser(config: config, device: device, cloud: cloud, checkPricesInCloud: checkPricesInCloud, cloudAllowed: cloudAllowed)
+        SentenceParser(config: config, device: localOnly, hybrid: hybrid, cloud: cloud, checkPricesInCloud: checkPricesInCloud, cloudAllowed: cloudAllowed)
     }
 
     /// May the sentence text leave the phone right now?
@@ -140,21 +144,24 @@ public struct SentenceParser: Sendable {
         var deviceRun: Run?
         var deviceError: String?
         var cloudCalled = false
+        let firstPass: any SentenceModel = sentenceTextMayLeave ? (hybrid ?? device) : device
+        let viaHybrid = sentenceTextMayLeave && hybrid != nil
         do {
             deviceRun = try await withTimeout(config.deviceTimeout, "on-device answer") { [self] in
-                try await run(device, sentence, checklist, mode: config.parseMode)
+                try await run(firstPass, sentence, checklist, mode: config.parseMode)
             }
         } catch { deviceError = describe(error) }
         let deviceReview = review(deviceRun?.outcomes ?? [], sentence, deviceFailed: deviceRun == nil)
 
-        func onPhone(cloudError: String? = nil) -> SentenceResult {
+        func onPhone(cloudError: String? = nil, cloudAnswered: Bool = false) -> SentenceResult {
             var r = SentenceResult(outcomes: deviceRun?.outcomes ?? [], source: deviceRun?.source ?? .device, escalated: false,
                                    deviceError: deviceError, cloudError: cloudError, checklist: deviceRun?.checklist ?? checklist, milliseconds: ms())
             r.outcomes += deviceReview.questions
             r.checkReasons = deviceReview.reasons
             r.needsCheck = !deviceReview.reasons.isEmpty
-            r.cloudChecked = deviceRun.map { if case .cloud = $0.source { true } else { false } } ?? false
-            r.textSent = r.cloudChecked || cloudCalled
+            r.cloudChecked = cloudAnswered || (deviceRun.map { if case .cloud = $0.source { true } else { false } } ?? false)
+            // A failed hybrid pass may have tried Gemini first: count it as sent rather than under-count.
+            r.textSent = r.cloudChecked || cloudCalled || (viaHybrid && deviceRun == nil)
             return r
         }
 
@@ -162,6 +169,8 @@ public struct SentenceParser: Sendable {
         let alreadyCloud = deviceRun.map { if case .cloud = $0.source { true } else { false } } ?? false
         guard sentenceTextMayLeave, let cloud, !alreadyCloud, hasNumber || !deviceReview.reasons.isEmpty else { return onPhone() }
         if let onDeviceAnswer { await onDeviceAnswer(onPhone()) }
+        // The switch or the network may have changed while the screen showed the early answer.
+        guard sentenceTextMayLeave else { return onPhone() }
 
         cloudCalled = true
         let c: Run
@@ -172,7 +181,7 @@ public struct SentenceParser: Sendable {
             }
         } catch { return onPhone(cloudError: describe(error)) }
 
-        if c.outcomes.isEmpty, let d = deviceRun, !d.outcomes.isEmpty { return onPhone(cloudError: "cloud answer was empty") }
+        if c.outcomes.isEmpty, let d = deviceRun, !d.outcomes.isEmpty { return onPhone(cloudError: "cloud answer was empty", cloudAnswered: true) }
         let cloudReview = review(c.outcomes, sentence, deviceFailed: false)
 
         func fromCloud() -> SentenceResult {
@@ -188,14 +197,19 @@ public struct SentenceParser: Sendable {
         guard let d = deviceRun else { return fromCloud() }
         if !deviceReview.reasons.isEmpty {
             // A weak device answer: the cloud answer replaces it unless the cloud answer is weaker still.
-            if cloudReview.reasons.count > deviceReview.reasons.count { return onPhone(cloudError: "cloud answer was weaker than the device answer") }
+            if cloudReview.reasons.count > deviceReview.reasons.count {
+                return onPhone(cloudError: "cloud answer was weaker than the device answer", cloudAnswered: true)
+            }
             return fromCloud()
         }
 
         // A confident device answer, checked: keep the device lines the cloud read the same way.
-        var r = onPhone()
+        var r = onPhone(cloudAnswered: true)
         r.outcomes = compare(device: d.outcomes, cloud: c.outcomes)
-        r.cloudChecked = true
+        if r.outcomes.contains(where: { if case let .ask(a) = $0 { a.reason == .cloudDisagrees } else { false } }) {
+            r.checkReasons = [.cloudDisagrees]
+            r.needsCheck = true
+        }
         return r
     }
 
@@ -268,7 +282,10 @@ public struct SentenceParser: Sendable {
         var out: [Outcome] = []
         for o in device {
             guard case let .line(d) = o else { out.append(o); continue }
-            let sameItem = cloudLines.indices.filter { TextMatch.sameItem(d.item, cloudLines[$0].item) }
+            // Cloud lines naming the same work, best name overlap first ("floor tile" before "wall tile").
+            let scored = cloudLines.indices.map { ($0, TextMatch.itemOverlap(d.item, cloudLines[$0].item)) }.filter { $0.1 > 0 }
+            let best = scored.map(\.1).max()
+            let sameItem = scored.filter { $0.1 == best }.map(\.0)
             // Without a cloud line for the same item, a cloud line no device line names can still confirm the price.
             let pool = sameItem.isEmpty
                 ? cloudLines.indices.filter { i in !devLines.contains { TextMatch.sameItem($0.item, cloudLines[i].item) } }

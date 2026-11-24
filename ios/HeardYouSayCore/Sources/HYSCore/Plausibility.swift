@@ -87,7 +87,7 @@ public struct PlausibilityRules: Sendable, Equatable {
     public func check(price: Double, unit: RateUnit, qty: Double?, item: String) -> PlausibilityVerdict {
         let r = range(unit, item: item)
         if !r.contains(price) {
-            let guess = (price / 100 * 100).rounded() / 100
+            let guess = price.rounded() / 100  // same as web/core: Math.round(price) / 100
             if unit.readsPairAsCents, price > r.max, r.contains(guess) { return .implausible(suggestion: guess) }
             return .implausible(suggestion: nil)
         }

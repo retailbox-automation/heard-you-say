@@ -89,6 +89,31 @@ struct LineBuilderTests {
         #expect(l.qty == 800)
     }
 
+    @Test func aUnitlessPriceBesideAMeasureIsNotRescued() throws {
+        // Review: "eight-fifty" next to "eight hundred square feet" may be $8.50 a square foot — ask, do not guess.
+        let o = build("Eight hundred square feet of tile, eight-fifty.", [span("tile")])
+        guard case let .ask(a) = o.first, o.count == 1 else { Issue.record("expected Ask now, got \(o)"); return }
+        #expect(a.reason == .priceNotHeard)
+    }
+
+    @Test func materialsIncludedIsNotAFreeItem() throws {
+        // Review: "included" with a price in the sentence does not make "no charge" a $0 line.
+        let o = build("Tile, materials included, eighteen hundred.", [span("tile", price: "no charge")])
+        #expect(onlyLine(o)?.price != 0)
+    }
+
+    @Test func aFreeStandingTubIsNotFree() throws {
+        let o = build("Free-standing tub, we'll see.", [span("free-standing tub")])
+        #expect(onlyLine(o) == nil)
+    }
+
+    @Test func unclearWordsOfAnotherItemDoNotReachThroughAnAnd() throws {
+        let o = build("Vanity and top forty-two hundred, demo and haul-away depends.",
+                      [span("vanity and top", price: "forty-two hundred"), span("demo and haul-away", kind: .unclear)])
+        guard o.count == 2, case let .line(l) = o[0], case .ask = o[1] else { Issue.record("got \(o)"); return }
+        #expect(l.price == 4200)
+    }
+
     @Test(arguments: ["0", "$0", "zero", "zero dollars"])
     func zeroAsPriceWordsGivesAZeroLineWhenTheSentenceSaysFree(_ words: String) throws {
         // Live route run X008: the cloud model copied "0" for "I'll throw in the door stops".

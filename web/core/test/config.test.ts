@@ -34,6 +34,11 @@ describe("Remote Config — defaults chosen by the core measurement", () => {
     expect(DEFAULT_CONFIG.cloud_check_every_price).toBe(false);
   });
 
+  it("switch values are read without regard to case, as in Swift", () => {
+    expect(configFromRemote({ cloud_check_every_price: "TRUE" }).config.cloud_check_every_price).toBe(true);
+    expect(configFromRemote({ cloud_enabled: "False" }).config.cloud_enabled).toBe(false);
+  });
+
   it("checking every price can be switched on remotely; an unreadable value stays off", () => {
     expect(configFromRemote({ cloud_check_every_price: "true" }).config.cloud_check_every_price).toBe(true);
     const r = configFromRemote({ cloud_check_every_price: "yes" });

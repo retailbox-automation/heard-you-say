@@ -290,6 +290,79 @@ struct RouterSwitchOnTests {
         #expect(r.cloudChecked)
     }
 
+    @Test func aDisagreementIsPairedWithTheSameItemNotItsNeighbour() async {
+        // Review: "floor tile" must not take the wall tile's price, and "and" is not a shared item word.
+        let s = Sentence(id: "s15", text: "Floor tile eight a square foot, wall tile twelve a square foot.")
+        let device = ScriptedModel(.device, [.add(item: "floor tile", price: "eight", unit: "sq ft"), .add(item: "wall tile", price: "twelve", unit: "sq ft")])
+        let cloud = ScriptedModel(.cloud("m"), [.add(item: "wall tile", price: "eight", unit: "sq ft"), .add(item: "floor tile", price: "twelve", unit: "sq ft")])
+        let r = await parser(device: device, cloud: cloud, checkPrices: true).parse(s)
+        let disagreements = asks(r).filter { $0.reason == .cloudDisagrees }
+        #expect(disagreements.map(\.question) == ["Floor tile: $8 a square foot or $12 a square foot?", "Wall tile: $12 a square foot or $8 a square foot?"])
+        #expect(disagreements.map(\.suggestedPrice) == [12, 8])
+    }
+
+    @Test func itemsSharingOnlyAStopWordAreDifferentItems() async {
+        let s = Sentence(id: "s16", text: "Vanity and top, forty-two hundred.")
+        let device = ScriptedModel(.device, [.add(item: "vanity and top", price: "forty-two hundred")])
+        let cloud = ScriptedModel(.cloud("m"), [.add(item: "demo and haul away", price: "forty-two hundred")])
+        let r = await parser(device: device, cloud: cloud, checkPrices: true).parse(s)
+        // Same price but no shared item word: the device line is confirmed by price, the names do not pair.
+        #expect(r.lines.map(\.item) == ["vanity and top"])
+        #expect(asks(r).isEmpty)
+    }
+
+    @Test func aDisagreementMarksTheSentence() async {
+        let s = Sentence(id: "s12", text: "Vanity's forty-two hundred, top is four-fifty.")
+        let device = ScriptedModel(.device, [.add(item: "vanity", price: "forty-two hundred"), .add(item: "top", price: "four-fifty")])
+        let cloud = ScriptedModel(.cloud("m"), [.add(item: "vanity", price: "four-fifty"), .add(item: "top", price: "forty-two hundred")])
+        let r = await parser(device: device, cloud: cloud, checkPrices: true).parse(s)
+        #expect(r.needsCheck)
+        #expect(r.checkReasons == [.cloudDisagrees])
+    }
+
+    @Test func switchingOffDuringTheEarlyAnswerStopsTheCloudCall() async {
+        // Review: consent must be checked again right before the text goes out.
+        let device = ScriptedModel(.device, [.add(item: "vanity and top", price: "forty-two hundred")])
+        let cloud = ScriptedModel(.cloud("m"), [.add(item: "vanity", price: "forty-two hundred")])
+        let flag = Flag()
+        flag.value = true
+        let p = SentenceParser(config: .default, device: device, cloud: cloud, checkPricesInCloud: { flag.value }, cloudAllowed: { true })
+        let r = await p.parse(vanity, onDeviceAnswer: { _ in flag.value = false })
+        #expect(await cloud.prompts.isEmpty)
+        #expect(!r.textSent)
+        #expect(r.lines.map(\.price) == [4200])
+    }
+
+    @Test func aWeakerOrEmptyCloudAnswerStillCountsAsChecked() async {
+        let device = ScriptedModel(.device, [.add(item: "shower door", price: "eight-fifty", unit: "ft")])
+        let cloud = ScriptedModel(.cloud("m"), [])
+        let r = await parser(device: device, cloud: cloud, checkPrices: true).parse(shower)
+        #expect(r.cloudChecked)
+        #expect(r.textSent)
+    }
+
+    @Test func aKillSwitchTurnedOffLaterStopsTheHybridToo() async {
+        // Review: the app may update parser.config after a Remote Config refresh instead of rebuilding the parser.
+        let hybrid = ScriptedModel(.device, [.add(item: "vanity and top", price: "forty-two hundred")])
+        let local = ScriptedModel(.device, [.add(item: "vanity and top", price: "forty-two hundred")])
+        var p = SentenceParser.wired(config: .default, hybrid: hybrid, localOnly: local, cloud: nil,
+                                     checkPricesInCloud: { true }, cloudAllowed: { true })
+        p.config.cloudEnabled = false
+        _ = await p.parse(vanity)
+        #expect(await hybrid.prompts.isEmpty)
+        #expect(await local.prompts.count == 1)
+    }
+
+    @Test func aFailedHybridPassCountsAsPossiblySent() async {
+        // The hybrid model may have tried Gemini before failing; the "sent" counter must not under-count.
+        let hybrid = ScriptedModel(.device, [.fail("cloud fallback failed")])
+        let local = ScriptedModel(.device, [])
+        let p = SentenceParser.wired(config: .default, hybrid: hybrid, localOnly: local, cloud: nil,
+                                     checkPricesInCloud: { true }, cloudAllowed: { true })
+        let r = await p.parse(vanity)
+        #expect(r.textSent)
+    }
+
     @Test func aLineTheCloudDoesNotConfirmIsQuestioned() async {
         let device = ScriptedModel(.device, [.add(item: "vanity and top", price: "forty-two hundred")])
         let cloud = ScriptedModel(.cloud("m"), [.owner(item: "vanity")])

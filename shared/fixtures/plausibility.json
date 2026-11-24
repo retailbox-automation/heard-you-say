@@ -18,6 +18,7 @@
     { "id": "PL15", "item": "helper", "unit": "hour", "price": 900, "qty": null, "verdict": "implausible", "suggestion": null },
     { "id": "PL16", "item": "vanity", "unit": "lump", "price": 9000000, "qty": null, "verdict": "implausible", "suggestion": null },
     { "id": "PL17", "item": "paint", "unit": "sq ft", "price": 0.1, "qty": null, "verdict": "implausible", "suggestion": null },
+    { "id": "PL18", "item": "lvp flooring", "unit": "sq ft", "price": 807.5, "qty": null, "verdict": "implausible", "suggestion": 8.08 },
 
     { "id": "OK01", "item": "countertops", "unit": "sq ft", "price": 85, "qty": 30, "verdict": "ok", "suggestion": null },
     { "id": "OK02", "item": "countertops", "unit": "sq ft", "price": 120, "qty": 22, "verdict": "ok", "suggestion": null },
