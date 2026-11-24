@@ -1,7 +1,8 @@
 rules_version = '2';
 
 // Heard You Say Firestore rules.
-// Stored: structured comparison tables (as one JSON string with a hard size cap) and walkthrough counters.
+// Stored: the pairing of bid line ids (one JSON string with a hard size cap; the table is rebuilt from the
+// bids on the device) and walkthrough counters.
 // Never stored: speech text or audio. Any document with an unexpected field, a wrong type or an
 // oversized value is refused.
 //
@@ -20,14 +21,23 @@ service cloud.firestore {
       return v is int && v >= 0 && v <= max;
     }
 
+    // created_at (ms) within a day of the server time.
+    function recent(ms) {
+      return ms is int && ms > request.time.toMillis() - 86400000 && ms < request.time.toMillis() + 86400000;
+    }
+
+    function isUuid(id) {
+      return id.matches('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$');
+    }
+
     function validCache(data) {
       return noSpeech(data)
-        && data.keys().hasOnly(['comparison_json', 'model', 'prompt_version', 'created_at', 'n_rows', 'n_missing'])
-        && data.keys().hasAll(['comparison_json', 'model', 'prompt_version', 'created_at', 'n_rows', 'n_missing'])
-        && data.comparison_json is string && data.comparison_json.size() <= 16000
+        && data.keys().hasOnly(['pairs_json', 'model', 'prompt_version', 'created_at', 'n_rows', 'n_missing'])
+        && data.keys().hasAll(['pairs_json', 'model', 'prompt_version', 'created_at', 'n_rows', 'n_missing'])
+        && data.pairs_json is string && data.pairs_json.size() <= 16000
         && data.model is string && data.model.size() <= 64
         && boundedInt(data.prompt_version, 100)
-        && data.created_at is int
+        && recent(data.created_at)
         && boundedInt(data.n_rows, 200)
         && boundedInt(data.n_missing, 200);
     }
@@ -38,7 +48,7 @@ service cloud.firestore {
                                 'lines_confirmed', 'cloud_calls', 'device_ms_p50', 'model', 'parse_mode'])
         && data.keys().hasAll(['created_at', 'sentences_on_device', 'sentences_to_cloud', 'lines_heard',
                                'lines_confirmed', 'cloud_calls', 'model', 'parse_mode'])
-        && data.created_at is int
+        && recent(data.created_at)
         && boundedInt(data.sentences_on_device, 100000)
         && boundedInt(data.sentences_to_cloud, 100000)
         && boundedInt(data.lines_heard, 10000)
@@ -57,7 +67,7 @@ service cloud.firestore {
 
     match /runs/{runId} {
       allow read, update, delete: if false;
-      allow create: if runId.matches('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$') && validRun(request.resource.data);
+      allow create: if isUuid(runId) && validRun(request.resource.data);
     }
 
     function isOwner(uid) {
@@ -72,7 +82,7 @@ service cloud.firestore {
 
     match /users/{uid}/runs/{runId} {
       allow read, delete: if isOwner(uid);
-      allow create, update: if isOwner(uid) && validRun(request.resource.data);
+      allow create, update: if isOwner(uid) && isUuid(runId) && validRun(request.resource.data);
     }
 
     match /{document=**} {

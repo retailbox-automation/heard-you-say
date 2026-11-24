@@ -1,8 +1,11 @@
-import type { CloudBid, Comparison } from "./schemas";
+import type { CloudBid, Pair } from "./schemas";
 
-/** What we keep per comparison: the structured table and metadata. No speech text exists at this layer. */
+/**
+ * What we keep per comparison: only the pairing of line ids and metadata. The table is rebuilt from the two
+ * bids on every read, so a cached entry can never carry an amount of its own. No speech text at this layer.
+ */
 export interface CachedComparison {
-  comparison: Comparison;
+  pairs: Pair[];
   model: string;
   prompt_version: number;
   created_at: number;

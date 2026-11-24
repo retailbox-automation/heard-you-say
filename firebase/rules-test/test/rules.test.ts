@@ -7,17 +7,17 @@ const KEY = "a".repeat(64);
 const RUN = "0b7c2a9e-3f41-4c55-9a1e-6d2f8b0c4e11";
 
 const cacheDoc = (over: Record<string, unknown> = {}) => ({
-  comparison_json: JSON.stringify({ label_a: "Bid A", label_b: "Bid B", rows: [{ item: "permit", bid_a: 350, bid_b: null, missing_in: "B" }], total_a: 350, total_b: 0 }),
+  pairs_json: JSON.stringify({ pairs: [{ item: "permit", a_id: "a4" }] }),
   model: "gemini-3.5-flash-lite",
   prompt_version: 1,
-  created_at: 1764000000000,
+  created_at: Date.now(),
   n_rows: 1,
   n_missing: 1,
   ...over,
 });
 
 const runDoc = (over: Record<string, unknown> = {}) => ({
-  created_at: 1764000000000,
+  created_at: Date.now(),
   sentences_on_device: 214,
   sentences_to_cloud: 3,
   lines_heard: 9,
@@ -85,9 +85,14 @@ describe("cache/{sha256} — content-addressed comparison cache, no Auth", () =>
     await assertFails(setDoc(doc(anon(), "cache", KEY), cacheDoc({ [field]: "vanity and top, forty-two hundred" })));
   });
 
-  it("a comparison above 16 000 characters is refused, exactly 16 000 is accepted", async () => {
-    await assertFails(setDoc(doc(anon(), "cache", KEY), cacheDoc({ comparison_json: "x".repeat(16001) })));
-    await assertSucceeds(setDoc(doc(anon(), "cache", "b".repeat(64)), cacheDoc({ comparison_json: "x".repeat(16000) })));
+  it("a pairing above 16 000 characters is refused, exactly 16 000 is accepted", async () => {
+    await assertFails(setDoc(doc(anon(), "cache", KEY), cacheDoc({ pairs_json: "x".repeat(16001) })));
+    await assertSucceeds(setDoc(doc(anon(), "cache", "b".repeat(64)), cacheDoc({ pairs_json: "x".repeat(16000) })));
+  });
+
+  it("created_at far from the server time is refused", async () => {
+    await assertFails(setDoc(doc(anon(), "cache", KEY), cacheDoc({ created_at: Date.now() - 3 * 86400000 })));
+    await assertFails(setDoc(doc(anon(), "cache", KEY), cacheDoc({ created_at: Date.now() + 3 * 86400000 })));
   });
 
   it("a key that is not a sha-256 hex is refused", async () => {
@@ -98,7 +103,7 @@ describe("cache/{sha256} — content-addressed comparison cache, no Auth", () =>
     await assertFails(setDoc(doc(anon(), "cache", KEY), cacheDoc({ n_rows: "1" })));
     await assertFails(setDoc(doc(anon(), "cache", KEY), cacheDoc({ n_rows: 201 })));
     await assertFails(setDoc(doc(anon(), "cache", KEY), cacheDoc({ model: "m".repeat(65) })));
-    await assertFails(setDoc(doc(anon(), "cache", KEY), cacheDoc({ comparison_json: { rows: [] } })));
+    await assertFails(setDoc(doc(anon(), "cache", KEY), cacheDoc({ pairs_json: { pairs: [] } })));
   });
 
   it("a missing field is refused", async () => {
@@ -176,5 +181,6 @@ describe("users/{uid} — per-user paths with anonymous Auth", () => {
     await assertFails(setDoc(doc(alice, "users", "alice", "comparisons", KEY), cacheDoc({ text: "x" })));
     await assertSucceeds(setDoc(doc(alice, "users", "alice", "runs", RUN), runDoc()));
     await assertFails(setDoc(doc(alice, "users", "alice", "runs", RUN), runDoc({ note: "x" })));
+    await assertFails(setDoc(doc(alice, "users", "alice", "runs", "run-1"), runDoc()));
   });
 });

@@ -100,6 +100,10 @@ public struct SentenceParser: Sendable {
             do {
                 // One guided-generation call: tools would cost two cloud requests per sentence (core measurement).
                 let c = try await run(cloud, sentence, checklist, mode: .generableSpan)
+                if c.outcomes.isEmpty, let d = deviceRun, !d.outcomes.isEmpty {
+                    return SentenceResult(outcomes: d.outcomes, source: d.source, escalated: false, deviceError: nil,
+                                          cloudError: "cloud answer was empty", checklist: d.checklist, milliseconds: ms())
+                }
                 return SentenceResult(outcomes: c.outcomes, source: c.source, escalated: deviceRun != nil, deviceError: deviceError,
                                       cloudError: nil, checklist: c.checklist, milliseconds: ms())
             } catch { cloudError = describe(error) }
@@ -111,16 +115,31 @@ public struct SentenceParser: Sendable {
         return SentenceResult(outcomes: [], source: .device, escalated: false, deviceError: deviceError, cloudError: cloudError, checklist: checklist, milliseconds: ms())
     }
 
-    /// Weak device answer: a low-confidence line, price words not in the sentence, or silence on a sentence with a price.
+    /// Weak device answer: a low-confidence line, price words not in the sentence, silence on a sentence with a
+    /// price, or a spoken price that no line accounts for (the device dropped an item).
     func needsCloud(_ outcomes: [Outcome], _ sentence: Sentence) -> Bool {
+        var accounted: [Double] = []
+        var questioned = false
         for o in outcomes {
             switch o {
             case let .line(l) where l.confidence < config.cloudConfidenceThreshold: return true
             case let .ask(a) where a.reason == .priceNotHeard: return true
-            default: continue
+            case let .line(l):
+                accounted.append(l.price)
+                if let q = l.qty { accounted.append(q) }
+            case let .ask(a):
+                if a.reason == .unclearPrice || a.reason == .implausiblePrice { questioned = true }
+            case .excluded:
+                continue
             }
         }
-        return outcomes.isEmpty && !SpokenNumber.amounts(in: sentence.text).isEmpty
+        let amounts = SpokenNumber.amounts(in: sentence.text)
+        if outcomes.isEmpty { return !amounts.isEmpty }
+        if questioned { return false }
+        var money = amounts.filter { $0.measure == nil && !$0.isRange }
+        // After a correction only the last spoken price counts; the earlier one was taken back.
+        if TextMatch.hasCorrection(sentence.text), let last = money.last { money = [last] }
+        return money.contains { a in !accounted.contains { abs($0 - a.value) < 0.005 } }
     }
 
     private func run(_ model: any SentenceModel, _ sentence: Sentence, _ checklist: Checklist?, mode: ParseMode) async throws -> Run {
@@ -142,4 +161,27 @@ public struct SentenceParser: Sendable {
 func describe(_ error: Error) -> String {
     let ns = error as NSError
     return ns.userInfo[NSLocalizedDescriptionKey] as? String ?? String(describing: error)
+}
+
+/// Picks the model per call: one that may use the cloud (Firebase AI Logic hybrid) only while the cloud is
+/// switched on and allowed, otherwise the on-device-only model. Keeps the kill switch and consent in force
+/// even when the on-device model is unavailable and the hybrid would fall back to the cloud.
+public struct ConsentAwareModel: SentenceModel {
+    public let withCloud: any SentenceModel
+    public let localOnly: any SentenceModel
+    public let cloudAllowed: @Sendable () -> Bool
+
+    public init(withCloud: any SentenceModel, localOnly: any SentenceModel, cloudAllowed: @escaping @Sendable () -> Bool) {
+        self.withCloud = withCloud
+        self.localOnly = localOnly
+        self.cloudAllowed = cloudAllowed
+    }
+
+    public func respond(to prompt: String, instructions: String, tools: [any Tool]) async throws -> InferenceSource {
+        try await (cloudAllowed() ? withCloud : localOnly).respond(to: prompt, instructions: instructions, tools: tools)
+    }
+
+    public func spans(for prompt: String, instructions: String) async throws -> ([ModelSpan], InferenceSource) {
+        try await (cloudAllowed() ? withCloud : localOnly).spans(for: prompt, instructions: instructions)
+    }
 }

@@ -51,7 +51,10 @@ export function configFromRemote(values: Record<string, string>): { config: HysC
   }
   if (v.cloud_enabled !== undefined) {
     if (v.cloud_enabled === "true" || v.cloud_enabled === "false") config.cloud_enabled = v.cloud_enabled === "true";
-    else problems.push("cloud_enabled");
+    else {
+      config.cloud_enabled = false; // an unreadable kill switch fails closed
+      problems.push("cloud_enabled");
+    }
   }
   if (v.cloud_confidence_threshold !== undefined) {
     const d = Number(v.cloud_confidence_threshold);

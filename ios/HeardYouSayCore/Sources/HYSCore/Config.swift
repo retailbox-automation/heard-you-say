@@ -66,7 +66,9 @@ public struct HYSConfig: Sendable, Equatable {
             switch s.lowercased() {
             case "true": c.cloudEnabled = true
             case "false": c.cloudEnabled = false
-            default: problems.append(Key.cloudEnabled)
+            default:
+                c.cloudEnabled = false  // an unreadable kill switch fails closed
+                problems.append(Key.cloudEnabled)
             }
         }
         if let s = v[Key.cloudConfidenceThreshold] {

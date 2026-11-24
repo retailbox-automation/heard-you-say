@@ -16,6 +16,8 @@ public enum RateUnit: String, Codable, Sendable, CaseIterable {
 public enum Measure: String, Codable, Sendable {
     case ft
     case sqft = "sq ft"
+    /// A duration ("a 2 to 3 day job"): never a price.
+    case time
 }
 
 /// One spoken amount found in a sentence.
@@ -142,6 +144,16 @@ private struct Parser {
         if let dv = digitValue(w) {
             var v = dv
             var j = i + 1
+            // "4 point 5 grand", "12 point 5" (speech-to-text writes the digit, keeps the word)
+            if tok(j) == "point", let d = tok(j + 1) {
+                if let du = units[d], du < 10 {
+                    v = round2(v + Double(du) / 10)
+                    j += 2
+                } else if let dd = Int(d), d.count == 1 {
+                    v = round2(v + Double(dd) / 10)
+                    j += 2
+                }
+            }
             if isThousandWord(j) {
                 v *= 1000
                 j += 1
@@ -203,6 +215,7 @@ private struct Parser {
                 cur = 0
                 scaled = true
                 j += 1
+                if tok(j) == "and", small(j + 1) != nil { j += 1 }  // "two thousand and fifty"
                 if let r = small(j) {
                     j = r.next
                     if tok(j) == "hundred" {
@@ -280,6 +293,7 @@ private func lookahead(_ toks: [Tok], _ i: Int) -> (unit: RateUnit?, measure: Me
         if t(1) == "hour" || t(1) == "hr" { return (.hour, nil) }
         if let n = t(1), eachNouns.contains(n) { return (.each, nil) }
     }
+    if ["day", "days", "week", "weeks", "month", "months", "year", "years", "hours", "minutes"].contains(t(0) ?? "") { return (nil, .time) }
     if t(0) == "square" || t(0) == "sq" { return (nil, .sqft) }
     let k = (t(0) == "linear" || t(0) == "lineal") ? 1 : 0
     if ["feet", "ft", "foot"].contains(t(k) ?? "") { return (nil, .ft) }

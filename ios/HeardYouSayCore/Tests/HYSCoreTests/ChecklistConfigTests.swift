@@ -80,6 +80,13 @@ struct ConfigTests {
         #expect(problems.sorted() == ["cloud_confidence_threshold", "parse_mode"])
     }
 
+    @Test func anUnreadableCloudSwitchTurnsTheCloudOff() {
+        var problems: [String] = []
+        let c = HYSConfig(remoteValues: ["cloud_enabled": "0"], problems: &problems)
+        #expect(!c.cloudEnabled)
+        #expect(problems == ["cloud_enabled"])
+    }
+
     @Test func templateFileMatchesCodeDefaults() throws {
         // remoteconfig.template.json at the repo root is what gets published; its defaults must equal the code's.
         let url = Fixtures.root.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("remoteconfig.template.json")

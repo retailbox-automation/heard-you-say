@@ -1,36 +1,37 @@
-// Firestore layer: comparison cache and per-walkthrough metadata, both under users/{uid}/.
+// Firestore layer: comparison cache (the pairing of line ids only) and per-walkthrough metadata.
 // No speech text is ever written (schemas are strict, assertNoSpeech runs before every write,
 // and firestore.rules refuses unknown fields).
 import { doc, getDoc, setDoc, type Firestore } from "firebase/firestore";
+import { z } from "zod";
 import type { CachedComparison, ComparisonCache } from "./cache";
+import { assertNoSpeech } from "./payload";
+import { Pair, RunMeta } from "./schemas";
 
-/** Firestore stores the table as one JSON string so the rules can cap its size (16 000 chars). */
-export const MAX_COMPARISON_JSON = 16000;
+/** Firestore stores the pairing as one JSON string so the rules can cap its size (16 000 chars). */
+export const MAX_PAIRS_JSON = 16000;
 
-interface StoredComparison extends Omit<CachedComparison, "comparison"> {
-  comparison_json: string;
+interface StoredComparison extends Omit<CachedComparison, "pairs"> {
+  pairs_json: string;
 }
 
 export function toStored(value: CachedComparison): StoredComparison {
   assertNoSpeech(value);
-  const { comparison, ...rest } = value;
-  const comparison_json = JSON.stringify(comparison);
-  if (comparison_json.length > MAX_COMPARISON_JSON) throw new Error(`comparison too large to cache (${comparison_json.length} chars)`);
-  return { ...rest, comparison_json };
+  const { pairs, ...rest } = value;
+  const pairs_json = JSON.stringify({ pairs: pairs.map((p) => Pair.parse(p)) });
+  if (pairs_json.length > MAX_PAIRS_JSON) throw new Error(`pairing too large to cache (${pairs_json.length} chars)`);
+  return { ...rest, pairs_json };
 }
 
 export function fromStored(d: StoredComparison): CachedComparison | null {
   try {
-    const parsed = Comparison.safeParse(JSON.parse(d.comparison_json));
+    const parsed = z.object({ pairs: z.array(Pair) }).safeParse(JSON.parse(d.pairs_json));
     if (!parsed.success) return null;
-    const { comparison_json: _drop, ...rest } = d;
-    return { ...rest, comparison: parsed.data };
+    const { pairs_json: _drop, ...rest } = d;
+    return { ...rest, pairs: parsed.data.pairs };
   } catch {
     return null;
   }
 }
-import { assertNoSpeech } from "./payload";
-import { Comparison, RunMeta } from "./schemas";
 
 /** Per-user cache under users/{uid} (needs anonymous Firebase Auth). */
 export function firestoreComparisonCache(db: Firestore): ComparisonCache {

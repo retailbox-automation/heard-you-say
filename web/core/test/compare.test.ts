@@ -74,6 +74,8 @@ describe("compareBids — the cloud model only matches line ids; every number co
     const stored = [...cache.entries.values()][0]!;
     expect(stored.prompt_version).toBe(COMPARE_PROMPT_VERSION);
     expect(stored.n_missing).toBe(2);
+    expect(stored.pairs).toHaveLength(6);
+    expect(JSON.stringify(stored)).not.toMatch(/4200|bid_a/); // only the pairing is cached, amounts come from the bids
   });
 
   it("a different uid does not read another user's cached comparison", async () => {
@@ -84,16 +86,35 @@ describe("compareBids — the cloud model only matches line ids; every number co
     expect(other.source).toBe("in_cloud");
   });
 
-  it("a cached table that does not match the bids is ignored and recomputed", async () => {
+  it("a cached pairing that points at unknown lines is ignored and recomputed", async () => {
     const cache = new MemoryCache();
     const model = new ScriptedModel("m", [goodPairs, goodPairs]);
     await compareBids(bidA, bidB, { model, cache, uid: "u1" });
     const [k, v] = [...cache.entries.entries()][0]!;
-    cache.entries.set(k, { ...v, comparison: { ...v.comparison, rows: v.comparison.rows.map((r) => (r.item === "permit" ? { ...r, bid_a: 35 } : r)) } });
+    cache.entries.set(k, { ...v, pairs: [{ item: "vanity", a_id: "zz", b_id: "b1" }] });
     const r = await compareBids(bidA, bidB, { model, cache, uid: "u1" });
     expect(r.source).toBe("in_cloud");
-    expect(r.problems).toContain("cached table did not match the bids");
-    expect(r.comparison.rows.find((x) => x.item === "permit")!.bid_a).toBe(350);
+    expect(r.problems).toContain("cached pairing did not match the bids");
+  });
+
+  it("an empty model answer is reported and not cached", async () => {
+    const cache = new MemoryCache();
+    const r = await compareBids(bidA, bidB, { model: new ScriptedModel("m", [{ pairs: [] }]), cache, uid: "u1" });
+    expect(r.problems).toContain("model matched no lines");
+    expect(cache.entries.size).toBe(0);
+  });
+
+  it("an answer the code had to correct is not cached", async () => {
+    const cache = new MemoryCache();
+    await compareBids(bidA, bidB, { model: new ScriptedModel("m", [{ pairs: [{ item: "x", a_id: "nope" }, ...goodPairs.pairs] }]), cache, uid: "u1" });
+    expect(cache.entries.size).toBe(0);
+  });
+
+  it("counts rate lines without a quantity, so totals are not read as complete", async () => {
+    const b = { ...bidB, lines: [...bidB.lines, { id: "b6", item: "baseboard", unit: "ft" as const, price: 3 }] };
+    const r = await compareBids(bidA, b, { model: new ScriptedModel("m", [goodPairs]) });
+    expect(r.comparison.unpriced_a).toBe(0);
+    expect(r.comparison.unpriced_b).toBe(1);
   });
 
   it("a cache that refuses the write does not lose the comparison", async () => {

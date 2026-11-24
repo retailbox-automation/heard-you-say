@@ -3,13 +3,13 @@
 // Mirrors ios/HeardYouSayCore/Sources/HYSCore/SpokenNumber.swift; both run shared/fixtures/spoken-numbers.json.
 
 export type RateUnit = "lump" | "sq ft" | "ft" | "each" | "hour";
-export type Measure = "ft" | "sq ft";
+export type Measure = "ft" | "sq ft" | "time";
 
 export interface SpokenAmount {
   value: number;
   /** Price basis said right after the number ("a foot", "each", "an hour"); null for a plain amount. */
   unit: RateUnit | null;
-  /** Set when the number is a measured quantity ("150 feet", "800 square feet"). */
+  /** Set when the number is a measured quantity ("150 feet", "800 square feet") or a duration ("3 day job"). */
   measure: Measure | null;
   /** Both ends of "five to six thousand" / "between twelve and fifteen hundred". */
   range: boolean;
@@ -127,6 +127,17 @@ class Parser {
     if (dv !== null) {
       let v = dv;
       let j = i + 1;
+      // "4 point 5 grand", "12 point 5" (speech-to-text writes the digit, keeps the word)
+      const d = this.tok(j + 1);
+      if (this.tok(j) === "point" && d !== undefined) {
+        if (d in UNITS && UNITS[d]! < 10) {
+          v = round2(v + UNITS[d]! / 10);
+          j += 2;
+        } else if (/^\d$/.test(d)) {
+          v = round2(v + Number(d) / 10);
+          j += 2;
+        }
+      }
       if (this.thousandWord(j)) {
         v *= 1000;
         j++;
@@ -190,6 +201,7 @@ class Parser {
         cur = 0;
         scaled = true;
         j++;
+        if (this.tok(j) === "and" && this.small(j + 1)) j++; // "two thousand and fifty"
         const r = this.small(j);
         if (r) {
           j = r.next;
@@ -271,6 +283,7 @@ function lookahead(toks: Tok[], i: number): { unit: RateUnit | null; measure: Me
     if (t(1) === "hour" || t(1) === "hr") return { unit: "hour", measure: null };
     if (t(1) !== undefined && EACH_NOUNS.has(t(1)!)) return { unit: "each", measure: null };
   }
+  if (["day", "days", "week", "weeks", "month", "months", "year", "years", "hours", "minutes"].includes(t(0) ?? "")) return { unit: null, measure: "time" };
   if (t(0) === "square" || t(0) === "sq") return { unit: null, measure: "sq ft" };
   let k = 0;
   if (t(0) === "linear" || t(0) === "lineal") k = 1;

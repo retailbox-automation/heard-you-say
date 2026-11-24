@@ -177,4 +177,63 @@ struct RouterTests {
         #expect(await device.calls == ["tools"])
         #expect(await cloud.calls == ["spans"])
     }
+
+    @Test func aSpokenPriceNoLineAccountsForGoesToTheCloud() async {
+        // Batch X051: the device kept the thermostat and dropped the furnace.
+        let text = Sentence(id: "s5", text: "Furnace is eighty-five hundred, the thermostat, um, one-ninety.")
+        let device = ScriptedModel(.device, [.add(item: "thermostat", price: "one-ninety")])
+        let cloud = ScriptedModel(.cloud("m"), [.add(item: "furnace", price: "eighty-five hundred"), .add(item: "thermostat", price: "one-ninety")])
+        let r = await parser(.generableSpan, device: device, cloud: cloud).parse(text)
+        #expect(r.escalated)
+        #expect(r.lines.map(\.price) == [8500, 190])
+    }
+
+    @Test func quantitiesDoNotCountAsMissingPrices() async {
+        let text = Sentence(id: "s6", text: "Baseboard's two and a quarter a foot, and there's maybe sixty feet.")
+        let device = ScriptedModel(.device, [.add(item: "baseboard", price: "two and a quarter", unit: "ft", qty: "sixty feet")])
+        let cloud = ScriptedModel(.cloud("m"), [])
+        let r = await parser(.generableSpan, device: device, cloud: cloud).parse(text)
+        #expect(!r.escalated)
+        #expect(await cloud.prompts.isEmpty)
+    }
+
+    @Test func aCorrectedPriceDoesNotCountAsMissing() async {
+        let text = Sentence(id: "s7", text: "Baseboard's two-fifty a foot... no, two and a quarter a foot, and there's maybe sixty feet.")
+        let device = ScriptedModel(.device, [.add(item: "baseboard", price: "two and a quarter", unit: "ft", qty: "sixty feet")])
+        let cloud = ScriptedModel(.cloud("m"), [])
+        let r = await parser(.generableSpan, device: device, cloud: cloud).parse(text)
+        #expect(!r.escalated)
+        #expect(await cloud.prompts.isEmpty)
+    }
+
+    @Test func anEmptyCloudAnswerDoesNotReplaceTheDeviceLines() async {
+        let device = ScriptedModel(.device, [.add(item: "shower door", price: "eight-fifty", unit: "ft")])
+        let cloud = ScriptedModel(.cloud("m"), [])
+        let r = await parser(.generableSpan, device: device, cloud: cloud).parse(shower)
+        #expect(r.source == .device)
+        #expect(r.lines.map(\.price) == [8.5])
+        #expect(r.cloudError == "cloud answer was empty")
+    }
+
+    @Test func consentAwareModelUsesTheLocalModelWhenCloudIsNotAllowed() async throws {
+        let hybrid = ScriptedModel(.cloud("hybrid"), [.add(item: "vanity and top", price: "forty-two hundred")])
+        let local = ScriptedModel(.device, [.add(item: "vanity and top", price: "forty-two hundred")])
+        let flag = Flag()
+        let m = ConsentAwareModel(withCloud: hybrid, localOnly: local, cloudAllowed: { flag.value })
+        _ = try await m.spans(for: vanity.text, instructions: "")
+        flag.value = true
+        _ = try await m.spans(for: vanity.text, instructions: "")
+        #expect(await local.prompts.count == 1)
+        #expect(await hybrid.prompts.count == 1)
+    }
 }
+
+final class Flag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var v = false
+    var value: Bool {
+        get { lock.lock(); defer { lock.unlock() }; return v }
+        set { lock.lock(); v = newValue; lock.unlock() }
+    }
+}
+

@@ -221,5 +221,8 @@ public enum Money {
         return neg ? "-" + s : s
     }
 
-    public static func format(dollars: Double) -> String { format(cents: Int64((dollars * 100).rounded())) }
+    public static func format(dollars: Double) -> String {
+        guard dollars.isFinite, abs(dollars) < 1e12 else { return "—" }
+        return format(cents: Int64((dollars * 100).rounded()))
+    }
 }

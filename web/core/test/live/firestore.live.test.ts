@@ -51,12 +51,12 @@ describe("live: anonymous Auth + Firestore with App Check enforced", () => {
   }, 60000);
 
   it("the deployed rules refuse a document carrying speech, even for the owner with App Check", async () => {
-    const stored = toStored({ comparison: first.comparison, model: "m", prompt_version: 1, created_at: Date.now(), n_rows: 1, n_missing: 0 });
+    const stored = toStored({ pairs: [{ item: "permit", a_id: "a4" }], model: "m", prompt_version: 1, created_at: Date.now(), n_rows: 1, n_missing: 0 });
     await expect(setDoc(doc(db, "users", uid, "comparisons", "e".repeat(64)), { ...stored, text: "vanity and top, forty-two hundred" })).rejects.toThrow(/permission/i);
   }, 30000);
 
   it("another user cannot write into this user's folder", async () => {
-    const stored = toStored({ comparison: first.comparison, model: "m", prompt_version: 1, created_at: Date.now(), n_rows: 1, n_missing: 0 });
+    const stored = toStored({ pairs: [{ item: "permit", a_id: "a4" }], model: "m", prompt_version: 1, created_at: Date.now(), n_rows: 1, n_missing: 0 });
     await expect(setDoc(doc(db, "users", "someone-else", "comparisons", "d".repeat(64)), stored)).rejects.toThrow(/permission/i);
   }, 30000);
 
@@ -70,7 +70,7 @@ describe("live: anonymous Auth + Firestore with App Check enforced", () => {
 
   it("control: a signed-in client WITHOUT App Check is refused", async () => {
     const uid2 = await signInAnonymous(without.app);
-    const stored = toStored({ comparison: first.comparison, model: "m", prompt_version: 1, created_at: Date.now(), n_rows: 1, n_missing: 0 });
+    const stored = toStored({ pairs: [{ item: "permit", a_id: "a4" }], model: "m", prompt_version: 1, created_at: Date.now(), n_rows: 1, n_missing: 0 });
     await expect(setDoc(doc(getFirestore(without.app), "users", uid2, "comparisons", "f".repeat(64)), stored)).rejects.toThrow(/permission/i);
     console.log(JSON.stringify({ step: "no-appcheck-control", refused: true }));
   }, 30000);

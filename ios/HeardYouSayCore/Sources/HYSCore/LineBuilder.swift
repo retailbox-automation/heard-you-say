@@ -33,9 +33,9 @@ public struct ModelSpan: Sendable, Equatable {
 /// Patterns follow the core measurement (docs/core/heard-you-say/eval/parse_rules.py, HYS1).
 enum Guards {
     nonisolated(unsafe) static let excluded = try! Regex(#"on you\b|yourself|isn'?t included|not included|you'?d handle|we don'?t do|you'?d need|that'?s not us|you'?d want a|not in (?:this|the|my) (?:price|number|bid)|we sub (?:that|it) out"#).ignoresCase()
-    nonisolated(unsafe) static let unclear = try! Regex(#"figure (?:it )?out|depends|not sure|we'?ll see|check with|price (?:that |it )?out|get back|could be|could run|if not|between .* and|i'?ll know|when it'?s open|depending|we'?d talk|or so|maybe more"#).ignoresCase()
+    nonisolated(unsafe) static let unclear = try! Regex(#"figure (?:it )?out|depends|not sure|we'?ll see|check with|price (?:that |it )?out|get back|could be|could run|if not|between .* and|i'?ll know|when it'?s open|depending|we'?d talk|or so|maybe more|could add|might (?:add|need|run|be)|\bif (?:the|it|its|it'?s|we|there|you|they)\b|\boptions?\b|\beither\b|more like|\bor\b[^.?!]*\?"#).ignoresCase()
     nonisolated(unsafe) static let hedged = try! Regex(#"between|could|depends|\bif |anywhere|or so"#).ignoresCase()
-    nonisolated(unsafe) static let includedFree = try! Regex(#"\bincluded\b|on me\b|no charge|throw (?:it|that|those|them) in|that'?s nothing|\bfree\b"#).ignoresCase()
+    nonisolated(unsafe) static let includedFree = try! Regex(#"\bincluded\b|on me\b|no charge|throw (?:it|that|those|them) in|throw(?:ing)? in\b|that'?s nothing|\bfree\b"#).ignoresCase()
     nonisolated(unsafe) static let materialIn = try! Regex(#"supply and install|materials? included|parts and labou?r|with material|material and labou?r|boxes, doors"#).ignoresCase()
     nonisolated(unsafe) static let materialOut = try! Regex(#"labou?r only|you supply|you buy|just labou?r|you'?d provide|you pick it|material'?s on you|you'?d buy"#).ignoresCase()
     nonisolated(unsafe) static let correction = try! Regex(#"\bno\b|actually|scratch that|no wait|make it|i mean"#).ignoresCase()
@@ -56,6 +56,8 @@ public struct LineBuilder: Sendable {
     static let correctionPenalty = 0.15
     static let unsupportedRatePenalty = 0.45
     static let itemNotMentionedPenalty = 0.45
+    /// The model gave no price words but the sentence holds exactly one firm amount, which code used.
+    static let rescuedPricePenalty = 0.15
 
     public init(rules: PlausibilityRules) { self.rules = rules }
 
@@ -73,13 +75,9 @@ public struct LineBuilder: Sendable {
             }
             let label = item.prefix(1).uppercased() + item.dropFirst()
 
-            if text.contains(Guards.excluded), amounts.isEmpty {
+            let excludedWords = text.contains(Guards.excluded) && !text.contains(Guards.materialOut)
+            if excludedWords, amounts.isEmpty || spans.count == 1 {
                 out.append(.excluded(item: item, sentenceId: sentence.id))
-                continue
-            }
-            if let lo = amounts.firstIndex(where: \.isRange), lo + 1 < amounts.count {
-                let a = amounts[lo], b = amounts[lo + 1]
-                out.append(ask(.unclearPrice, "\(label): \(Money.format(dollars: a.value)) to \(Money.format(dollars: b.value)) — which is it?"))
                 continue
             }
             if text.contains(Guards.unclear), amounts.count != 1 || text.contains(Guards.hedged) {
@@ -88,19 +86,43 @@ public struct LineBuilder: Sendable {
             }
 
             // The number: only from words that really are in the sentence.
-            let pw = s.priceWords.trimmingCharacters(in: .whitespacesAndNewlines)
+            var pw = s.priceWords.trimmingCharacters(in: .whitespacesAndNewlines)
+            var rescued = false
+            if pw.isEmpty, s.kind != .excluded, amounts.count == 1, let only = amounts.first, only.measure == nil, !only.isRange,
+               !text.contains(Guards.includedFree) {
+                // No unclear words fired above, so one firm amount in the sentence is this item's price.
+                pw = String(text[only.range])
+                rescued = true
+            }
             var unit = s.unit
             var sentenceUnit: RateUnit?
             var value: Double?
+            var matched: Int?
             if !pw.isEmpty {
-                guard flat.contains(norm(pw)) else {
+                // The copied words must be in the sentence AND hold a whole spoken amount of it:
+                // "two hundred" copied out of "fourteen thousand two hundred" is not a price.
+                let npw = norm(pw)
+                matched = amounts.lastIndex { wordContains(npw, norm(String(text[$0.range]))) }
+                guard wordContains(flat, npw), let m = matched else {
                     out.append(ask(.priceNotHeard, "\(label): what was the price?"))
                     continue
                 }
-                let npw = norm(pw)
-                sentenceUnit = amounts.last(where: { npw.contains(norm(String(text[$0.range]))) })?.unit
+                sentenceUnit = amounts[m].unit
                 unit = sentenceUnit ?? s.unit
                 value = SpokenNumber.amount(fromWords: pw, unit: unit)
+            }
+            // A spoken range belongs to the item whose words hold it (or to a priceless item when it is the only money).
+            let rangeIndex: Int? = {
+                if let m = matched { return amounts[m].isRange && amounts[m].measure == nil ? m : nil }
+                let money = amounts.indices.filter { amounts[$0].measure == nil }
+                return money.first { amounts[$0].isRange }
+            }()
+            if let r = rangeIndex {
+                let lo = r > 0 && amounts[r - 1].isRange ? r - 1 : r
+                if lo + 1 < amounts.count {
+                    out.append(ask(.unclearPrice, "\(label): \(Money.format(dollars: amounts[lo].value)) to \(Money.format(dollars: amounts[lo + 1].value)) — which is it?"))
+                    continue
+                }
             }
 
             guard let price = value else {
@@ -110,7 +132,9 @@ public struct LineBuilder: Sendable {
                 case .unclear:
                     out.append(ask(.unclearPrice, s.question ?? "\(label): firm price?"))
                 case .line:
-                    if text.contains(Guards.includedFree) {
+                    if excludedWords {
+                        out.append(.excluded(item: item, sentenceId: sentence.id))
+                    } else if text.contains(Guards.includedFree) {
                         out.append(.line(LineItem(item: item, scope: s.scope, qty: nil, unit: .lump, price: 0,
                                                   includesMaterial: Guards.material(text), confidence: 1, sentenceId: sentence.id)))
                     } else {
@@ -148,6 +172,7 @@ public struct LineBuilder: Sendable {
             if text.contains(Guards.correction) { confidence -= Self.correctionPenalty }
             if unit != .lump, sentenceUnit == nil { confidence -= Self.unsupportedRatePenalty }
             if !mentioned(item, in: flat) { confidence -= Self.itemNotMentionedPenalty }
+            if rescued { confidence -= Self.rescuedPricePenalty }
 
             out.append(.line(LineItem(item: item, scope: s.scope, qty: qty, unit: unit, price: price,
                                       includesMaterial: Guards.material(text), confidence: max(0, (confidence * 100).rounded() / 100),
@@ -181,12 +206,21 @@ extension RateUnit {
     }
 }
 
-/// Lowercase, keep letters, digits and dots, single spaces.
+/// Lowercase, keep letters and digits (and a decimal point between digits), single spaces; "4,200" → "4200".
 func norm(_ s: String) -> String {
-    let mapped = s.lowercased().map { c -> Character in
-        c.isLetter || c.isNumber || c == "." ? c : " "
+    let chars = Array(s.lowercased())
+    var out: [Character] = []
+    for (i, c) in chars.enumerated() {
+        let betweenDigits = i > 0 && i + 1 < chars.count && chars[i - 1].isNumber && chars[i + 1].isNumber
+        if c == ",", betweenDigits { continue }
+        out.append(c.isLetter || c.isNumber || (c == "." && betweenDigits) ? c : " ")
     }
-    return String(mapped).split(separator: " ").joined(separator: " ")
+    return String(out).split(separator: " ").joined(separator: " ")
+}
+
+/// Whole-word containment of normalized strings.
+func wordContains(_ hay: String, _ needle: String) -> Bool {
+    !needle.isEmpty && " \(hay) ".contains(" \(needle) ")
 }
 
 /// Some word of the item (4-letter prefix) appears in the sentence. Speech errors keep prefixes
@@ -200,9 +234,11 @@ func mentioned(_ item: String, in flatSentence: String) -> Bool {
 public enum TextMatch {
     public static func flat(_ s: String) -> String { norm(s) }
 
+    /// The contractor corrected a number ("no, make it", "actually", "scratch that").
+    public static func hasCorrection(_ sentence: String) -> Bool { sentence.contains(Guards.correction) }
+
     /// True when `words` (after lowercasing and dropping punctuation) occur in `sentence`.
     public static func sentence(_ sentence: String, contains words: String) -> Bool {
-        let w = norm(words)
-        return !w.isEmpty && norm(sentence).contains(w)
+        wordContains(norm(sentence), norm(words))
     }
 }

@@ -1,14 +1,17 @@
-// Confirmation email to one contractor: "this is what I heard". The cloud model writes the prose; code
-// checks that every dollar amount in it is one of the bid's own amounts and that the total is there.
-// Anything else → a plain template built by code.
+// Confirmation email to one contractor: "this is what I heard". The cloud model writes the prose with
+// placeholders ({{L1}}, {{L2}}, …, {{TOTAL}}) and never sees or writes an amount; code fills each placeholder
+// with the bid's own figure for that line. Any digit, dollar sign or spoken number from the model, an unknown
+// placeholder, or a missing total → a plain template built by code.
 import { Schema } from "firebase/ai";
 import type { JsonModel } from "./model";
 import { formatCents, toCents } from "./money";
+import { spokenAmounts } from "./normalize";
 import { Email, type CloudBid, type Comparison } from "./schemas";
 
 export const EMAIL_SYSTEM = `You write a short, friendly confirmation email from a homeowner to a contractor after a walkthrough.
-List what the homeowner heard, using ONLY the dollar amounts given, written exactly as given. Include the total.
-Ask about the listed open questions. Plain text, no markdown, under 160 words. Do not add prices, dates or promises.`;
+List what the homeowner heard. Write every amount ONLY as the placeholder given for that line ({{L1}}, {{L2}}, ...) and the total as {{TOTAL}}.
+Never write digits, dollar signs or numbers in words. Include {{TOTAL}}. Ask about the listed open questions.
+Plain text, no markdown, under 160 words. Do not add prices, dates or promises.`;
 
 export const emailSchema = Schema.object({ properties: { subject: Schema.string(), body: Schema.string() } });
 
@@ -26,10 +29,12 @@ export function moneyAmountsIn(text: string): number[] {
   return [...text.matchAll(/\$\s?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{2}))?/g)].map((m) => Number(m[1]!.replace(/,/g, "")) * 100 + Number(m[2] ?? 0));
 }
 
-function describeLine(l: CloudBid["lines"][number]): string {
-  const rate = l.unit === "lump" ? "" : `${formatCents(toCents(l.price))}${unitWords[l.unit]}${l.qty ? ` × ${l.qty}` : ""} = `;
-  const total = l.total_cents === undefined ? "quantity not said" : formatCents(l.total_cents);
-  return `${l.item}: ${rate}${total}`;
+/** The figure for one line, written by code: "$4,200", "$12.50 a sq ft × 85 = $1,062.50". */
+function amountText(l: CloudBid["lines"][number]): string {
+  if (l.unit === "lump") return formatCents(l.total_cents ?? toCents(l.price));
+  const rate = `${formatCents(toCents(l.price))}${unitWords[l.unit]}`;
+  if (l.total_cents === undefined) return `${rate} (quantity not said)`;
+  return `${rate}${l.qty ? ` × ${l.qty}` : ""} = ${formatCents(l.total_cents)}`;
 }
 
 function openQuestions(side: "A" | "B", c: Comparison): string[] {
@@ -37,7 +42,7 @@ function openQuestions(side: "A" | "B", c: Comparison): string[] {
 }
 
 function template(bid: CloudBid, questions: string[]): Email {
-  const lines = bid.lines.map((l) => `- ${describeLine(l)}`).join("\n");
+  const lines = bid.lines.map((l) => `- ${l.item}: ${amountText(l)}`).join("\n");
   const ask = questions.length ? `\n\nCould you also confirm:\n${questions.map((q) => `- ${q}`).join("\n")}` : "";
   return {
     subject: "Confirming what we discussed at the walkthrough",
@@ -45,14 +50,26 @@ function template(bid: CloudBid, questions: string[]): Email {
   };
 }
 
+const PLACEHOLDER = /\{\{[^{}]*\}\}/g;
+
+/** Problems with model text: anything that could be a number written by the model, or an unknown placeholder. */
+function checkText(text: string, known: Set<string>): string[] {
+  const problems: string[] = [];
+  for (const p of text.match(PLACEHOLDER) ?? []) if (!known.has(p)) problems.push(`unknown placeholder ${p}`);
+  const stripped = text.replace(PLACEHOLDER, " ");
+  if (/[0-9$]/.test(stripped)) problems.push("model wrote a number");
+  // Small counts in prose ("one quick question") are fine; anything from ten up reads as an amount.
+  else if (spokenAmounts(stripped).some((a) => a.value >= 10)) problems.push("model wrote a number in words");
+  return problems;
+}
+
 export async function draftConfirmationEmail(side: "A" | "B", bid: CloudBid, comparison: Comparison, deps: { model: JsonModel }): Promise<EmailResult> {
   const questions = openQuestions(side, comparison);
-  const allowed = new Set<number>([bid.total_cents]);
-  for (const l of bid.lines) {
-    allowed.add(toCents(l.price));
-    if (l.total_cents !== undefined) allowed.add(l.total_cents);
-  }
-  const prompt = `Lines heard:\n${bid.lines.map((l) => `- ${describeLine(l)}`).join("\n")}\nTotal: ${formatCents(bid.total_cents)}\n\nOpen questions:\n${
+  const fill = new Map<string, string>(bid.lines.map((l, i) => [`{{L${i + 1}}}`, amountText(l)]));
+  fill.set("{{TOTAL}}", formatCents(bid.total_cents));
+  const known = new Set(fill.keys());
+
+  const prompt = `Lines heard (placeholder: item):\n${bid.lines.map((l, i) => `- {{L${i + 1}}}: ${l.item}`).join("\n")}\nTotal: {{TOTAL}}\n\nOpen questions:\n${
     questions.length ? questions.map((q) => `- ${q}`).join("\n") : "- none"
   }`;
 
@@ -63,11 +80,12 @@ export async function draftConfirmationEmail(side: "A" | "B", bid: CloudBid, com
     if (!parsed.success) {
       problems.push("model answer is not {subject, body}");
     } else {
-      for (const c of moneyAmountsIn(parsed.data.body)) {
-        if (!allowed.has(c)) problems.push(`amount ${formatCents(c)} is not in the bid`);
+      problems.push(...checkText(parsed.data.subject, known), ...checkText(parsed.data.body, known));
+      if (!parsed.data.body.includes("{{TOTAL}}")) problems.push("total placeholder missing");
+      if (problems.length === 0) {
+        const put = (t: string) => t.replace(PLACEHOLDER, (p) => fill.get(p)!);
+        return { email: { subject: put(parsed.data.subject), body: put(parsed.data.body) }, verified: true, fallback: false, problems };
       }
-      if (!moneyAmountsIn(parsed.data.body).includes(bid.total_cents)) problems.push(`total ${formatCents(bid.total_cents)} missing`);
-      if (problems.length === 0) return { email: parsed.data, verified: true, fallback: false, problems };
     }
   } catch (e) {
     problems.push(`model call failed: ${e instanceof Error ? e.message : String(e)}`);

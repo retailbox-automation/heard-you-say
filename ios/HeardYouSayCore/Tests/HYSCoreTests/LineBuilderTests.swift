@@ -127,6 +127,77 @@ struct LineBuilderTests {
         #expect(l.confidence < HYSConfig.default.cloudConfidenceThreshold)
     }
 
+    // Guards added after the first on-device batch (holdout X008, X031, X034, X054, X087, X078):
+    // tuned on those errors, so they must be re-checked on HYS1's second independent set.
+    @Test func throwInMeansIncludedAtNoCharge() throws {
+        let l = try #require(onlyLine(build("I'll throw in the door stops.", [span("door stops")])))
+        #expect(l.price == 0)
+    }
+
+    @Test func aConditionalPriceIsAQuestionNotALine() {
+        let o = build("Could add two grand if the insulation's wet.", [span("insulation", price: "two grand")])
+        guard case let .ask(a) = o.first, o.count == 1 else { Issue.record("got \(o)"); return }
+        #expect(a.reason == .unclearPrice)
+    }
+
+    @Test func optionsAreAQuestionNotLines() {
+        let o1 = build("Window options, vinyl's around three hundred, wood's more like six.", [span("window options", price: "six")])
+        let o2 = build("Hardwood or LVP? Hardwood's eight bucks a foot, LVP is four.", [span("hardwood", price: "eight bucks", unit: .ft), span("lvp", price: "four", unit: .ft)])
+        #expect(o1.allSatisfy { if case .ask = $0 { true } else { false } })
+        #expect(o2.allSatisfy { if case .ask = $0 { true } else { false } })
+        #expect(!o2.isEmpty)
+    }
+
+    @Test(arguments: [
+        ("I'll set the new vanity top for, like, two-twenty.", "vanity top", 220.0),
+        ("Six hundred to R&R the baseboard in the hallway.", "baseboard", 600.0),
+        ("Bathroom exhaust fan, ducted out the roof, six-ten.", "exhaust fan", 610.0),
+    ])
+    func modelHedgedButTheSentenceHasOneFirmPrice(_ text: String, _ item: String, _ price: Double) throws {
+        let l = try #require(onlyLine(build(text, [span(item, kind: .unclear)])))
+        #expect(l.price == price)
+        #expect(l.confidence < 1)
+    }
+
+    // Independent review findings (2026-11-24).
+    @Test func aPartialCopyOfThePriceIsNotAPrice() {
+        let o = build("Demo is fourteen thousand two hundred.", [span("demo", price: "two hundred")])
+        guard case let .ask(a) = o.first, o.count == 1 else { Issue.record("got \(o)"); return }
+        #expect(a.reason == .priceNotHeard)
+    }
+
+    @Test func theUnitComesFromThisPriceNotFromANeighbour() throws {
+        let o = build("Paint 25 each, trim 5 a foot.", [span("paint", price: "25")])
+        guard case let .line(l) = o.first else { Issue.record("got \(o)"); return }
+        #expect(l.unit == .each)
+        #expect(l.price == 25)
+    }
+
+    @Test func aRangeOnlyTouchesTheItemItBelongsTo() {
+        let o = build("Tile's eight to ten a square foot and the vanity is twelve hundred.", [span("tile", price: "eight to ten", unit: .sqft), span("vanity", price: "twelve hundred")])
+        #expect(o.count == 2)
+        guard case let .ask(a) = o[0], case let .line(l) = o[1] else { Issue.record("got \(o)"); return }
+        #expect(a.reason == .unclearPrice)
+        #expect(l.price == 1200)
+    }
+
+    @Test func aDurationRangeIsNotAPrice() throws {
+        let l = try #require(onlyLine(build("It's a 2 to 3 day job, demo is 4000.", [span("demo", price: "4000")])))
+        #expect(l.price == 4000)
+    }
+
+    @Test func notIncludedIsNeverAZeroLine() {
+        let o = build("Paint is 4000, the permit's not included.", [span("paint", price: "4000"), span("permit")])
+        #expect(o.count == 2)
+        guard case let .line(l) = o[0] else { Issue.record("got \(o)"); return }
+        #expect(l.price == 4000)
+        #expect(o[1] == .excluded(item: "permit", sentenceId: "s1"))
+    }
+
+    @Test func aPricedItemThatIsNotIncludedIsExcluded() {
+        #expect(build("The $200 permit isn't included.", [span("permit", price: "$200")]) == [.excluded(item: "permit", sentenceId: "s1")])
+    }
+
     @Test func holdoutGoldSpansRebuildTheGoldPrices() throws {
         // Feeding gold item names with the gold price words (taken from the sentence by the normalizer)
         // must give back every gold price on the independent HYS1 holdout: the code path is lossless.

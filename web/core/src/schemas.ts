@@ -63,8 +63,11 @@ export const Comparison = z.strictObject({
   label_a: z.string(),
   label_b: z.string(),
   rows: z.array(ComparisonRow),
+  /** Sum of priced lines; rate lines whose quantity was not said are not in it (see unpriced_*). */
   total_a: z.number(),
   total_b: z.number(),
+  unpriced_a: z.number().int().optional(),
+  unpriced_b: z.number().int().optional(),
 });
 export type Comparison = z.infer<typeof Comparison>;
 
@@ -84,3 +87,11 @@ export const RunMeta = z.strictObject({
   parse_mode: z.enum(["tools_span", "generable_span"]),
 });
 export type RunMeta = z.infer<typeof RunMeta>;
+
+/** One match the cloud model proposed: which line of bid A goes with which line of bid B. */
+export const Pair = z.strictObject({
+  item: z.string().optional(),
+  a_id: z.string().nullable().optional(),
+  b_id: z.string().nullable().optional(),
+});
+export type Pair = z.infer<typeof Pair>;

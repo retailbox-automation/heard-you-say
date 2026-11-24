@@ -105,12 +105,20 @@ public func fetchConfig() async -> (config: HYSConfig, problems: [String]) {
     return (c, problems)
 }
 
-/// The sentence router wired to Firebase AI Logic: hybrid model first, cloud-only re-parse for a weak answer.
+/// The sentence router wired to Firebase AI Logic. First pass: the HybridModel (device first, cloud if the
+/// device model is unavailable) only while the cloud is switched on and allowed; otherwise AI Logic with the
+/// on-device model only, so neither the kill switch nor consent can be bypassed. Second pass for a weak
+/// device answer: cloud-only, under the same conditions (checked again by `SentenceParser`).
 public func makeSentenceParser(config: HYSConfig, cloudAllowed: @escaping @Sendable () -> Bool) -> SentenceParser {
     let ai = FirebaseAI.firebaseAI(backend: .googleAI())
+    let enabled = config.cloudEnabled
+    let device = ConsentAwareModel(
+        withCloud: FirebaseSentenceModel(ai: ai, kind: .hybrid, cloudModel: config.cloudModel),
+        localOnly: FirebaseSentenceModel(ai: ai, kind: .onDeviceOnly, cloudModel: config.cloudModel),
+        cloudAllowed: { enabled && cloudAllowed() })
     return SentenceParser(
         config: config,
-        device: FirebaseSentenceModel(ai: ai, kind: .hybrid, cloudModel: config.cloudModel),
+        device: device,
         cloud: FirebaseSentenceModel(ai: ai, kind: .cloudOnly, cloudModel: config.cloudModel),
         cloudAllowed: cloudAllowed)
 }

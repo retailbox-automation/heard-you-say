@@ -4,7 +4,7 @@ import { Schema } from "firebase/ai";
 import { cacheKey, type ComparisonCache } from "./cache";
 import type { JsonModel } from "./model";
 import { assertNoSpeech } from "./payload";
-import { CloudBid, Comparison, type CloudLine, type ComparisonRow } from "./schemas";
+import { CloudBid, Comparison, type CloudLine, type ComparisonRow, type Pair } from "./schemas";
 
 export const COMPARE_PROMPT_VERSION = 1;
 
@@ -23,12 +23,6 @@ export const pairsSchema = Schema.object({
     }),
   },
 });
-
-interface Pair {
-  item?: string;
-  a_id?: string | null;
-  b_id?: string | null;
-}
 
 export interface CompareResult {
   comparison: Comparison;
@@ -85,13 +79,10 @@ export function buildRows(a: CloudBid, b: CloudBid, pairs: Pair[]): { rows: Comp
   return { rows, problems };
 }
 
-/** A cached table is trusted only if its amounts are exactly the two bids' own line totals. */
-export function matchesBids(c: Comparison, a: CloudBid, b: CloudBid): boolean {
-  const sorted = (xs: number[]) => [...xs].sort((x, y) => x - y).join(",");
-  const linesOf = (bid: CloudBid) => sorted(bid.lines.filter((l) => l.total_cents !== undefined).map((l) => l.total_cents! / 100));
-  const rowsOf = (pick: "bid_a" | "bid_b") => sorted(c.rows.map((r) => r[pick]).filter((v): v is number => v !== null));
+function makeComparison(a: CloudBid, b: CloudBid, rows: ComparisonRow[]): Comparison {
   const total = (bid: CloudBid) => bid.lines.reduce((s, l) => s + (l.total_cents ?? 0), 0) / 100;
-  return c.label_a === a.label && c.label_b === b.label && rowsOf("bid_a") === linesOf(a) && rowsOf("bid_b") === linesOf(b) && c.total_a === total(a) && c.total_b === total(b);
+  const unpriced = (bid: CloudBid) => bid.lines.filter((l) => l.total_cents === undefined).length;
+  return Comparison.parse({ label_a: a.label, label_b: b.label, rows, total_a: total(a), total_b: total(b), unpriced_a: unpriced(a), unpriced_b: unpriced(b) });
 }
 
 export async function compareBids(
@@ -102,35 +93,45 @@ export async function compareBids(
   const a = CloudBid.parse(bidA);
   const b = CloudBid.parse(bidB);
   const key = deps.cache && deps.uid ? await cacheKey(a, b, deps.model.name, COMPARE_PROMPT_VERSION) : null;
-  const cacheProblems: string[] = [];
+  const problems: string[] = [];
   if (key && deps.cache && deps.uid) {
     const hit = await deps.cache.get(deps.uid, key);
-    if (hit && matchesBids(hit.comparison, a, b)) return { comparison: hit.comparison, source: "cache", model: hit.model, problems: [] };
-    if (hit) cacheProblems.push("cached table did not match the bids");
+    if (hit) {
+      const rebuilt = buildRows(a, b, hit.pairs);
+      if (rebuilt.problems.length === 0 && hit.pairs.length > 0) {
+        return { comparison: makeComparison(a, b, rebuilt.rows), source: "cache", model: hit.model, problems: [] };
+      }
+      problems.push("cached pairing did not match the bids");
+    }
   }
 
   const prompt = `Bid A (${a.label}):\n${describeLines(a)}\n\nBid B (${b.label}):\n${describeLines(b)}`;
   const res = await deps.model.generateJson(prompt, pairsSchema, COMPARE_SYSTEM);
-  const pairs = ((res.json as { pairs?: Pair[] } | null)?.pairs ?? []).filter((p) => p && typeof p === "object");
+  const raw = (res.json as { pairs?: unknown[] } | null)?.pairs ?? [];
+  const pairs: Pair[] = [];
+  for (const p of raw) {
+    if (!p || typeof p !== "object") continue;
+    const q = p as Record<string, unknown>;
+    pairs.push({
+      item: typeof q.item === "string" ? q.item : undefined,
+      a_id: typeof q.a_id === "string" ? q.a_id : null,
+      b_id: typeof q.b_id === "string" ? q.b_id : null,
+    });
+  }
   const built = buildRows(a, b, pairs);
-  const rows = built.rows;
-  const problems = [...cacheProblems, ...built.problems];
-  const comparison = Comparison.parse({
-    label_a: a.label,
-    label_b: b.label,
-    rows,
-    total_a: a.lines.reduce((s, l) => s + (l.total_cents ?? 0), 0) / 100,
-    total_b: b.lines.reduce((s, l) => s + (l.total_cents ?? 0), 0) / 100,
-  });
+  problems.push(...built.problems);
+  if (pairs.length === 0) problems.push("model matched no lines");
+  const comparison = makeComparison(a, b, built.rows);
 
-  if (key && deps.cache && deps.uid) {
+  // Cache only a clean answer: something matched and the code corrected nothing.
+  if (key && deps.cache && deps.uid && pairs.length > 0 && built.problems.length === 0) {
     const value = {
-      comparison,
+      pairs,
       model: deps.model.name,
       prompt_version: COMPARE_PROMPT_VERSION,
       created_at: Date.now(),
-      n_rows: rows.length,
-      n_missing: rows.filter((r) => r.missing_in !== null).length,
+      n_rows: built.rows.length,
+      n_missing: built.rows.filter((r) => r.missing_in !== null).length,
     };
     assertNoSpeech(value);
     try {

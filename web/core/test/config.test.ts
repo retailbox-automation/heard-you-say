@@ -25,6 +25,14 @@ describe("Remote Config — defaults in code equal the published template", () =
   });
 });
 
+describe("Remote Config — kill switch", () => {
+  it("an unreadable cloud switch turns the cloud off", () => {
+    const r = configFromRemote({ cloud_enabled: "0" });
+    expect(r.config.cloud_enabled).toBe(false);
+    expect(r.problems).toEqual(["cloud_enabled"]);
+  });
+});
+
 describe("cache key", () => {
   it("is stable for the same bids and changes with the model", async () => {
     const k1 = await cacheKey(bidA, bidB, "m1");
