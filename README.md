@@ -11,17 +11,18 @@ There are many "voice to estimate" apps for contractors. This one sits on the ot
 | Step | Where | What runs |
 |---|---|---|
 | Contractor speaks during the walkthrough | iPhone, offline | Apple's on-device speech recognition (Speech framework). **This is not Firebase AI Logic** — it is the system API; we only use its text. |
-| Each finished sentence → estimate line | iPhone, offline | Firebase AI Logic `HybridModel` with Apple Foundation Models as the primary model and our own tools `add_line_item`, `tick_checklist`, `flag_unclear`. The model copies the item and the price **words**; code turns "forty-two hundred" into 4200, checks the unit, the plausibility and the sum. |
-| Something is missing or odd | iPhone | An **Ask now** card: "Tile: is material included?", "Baseboards: did you mean $8.50 a foot?" (a speech error turned "eight-fifty a foot" into "850 a foot"). |
-| Weak device answer | Cloud, only if allowed | The sentence **text** (never audio) is re-read by Gemini through Firebase AI Logic — only when the device answer is weak (low confidence, price words not in the sentence, a spoken price no line accounts for, or the on-device model refused), the cloud is switched on in Remote Config and the user allows it. Without that, even the hybrid model is replaced by the on-device-only model. |
+| Each finished sentence → estimate line | iPhone, offline | Apple Foundation Models through Firebase AI Logic with our own tools `add_line_item`, `tick_checklist`, `flag_unclear` (`parse_mode = tools_span`, the variant the core measurement chose). The model copies the item and the price **words**; code turns "forty-two hundred" into 4200, checks the unit, the plausibility and the sum. |
+| Something is missing or odd | iPhone | An **Ask now** card: "Tile: is material included?", "Baseboards: did you mean $8.50 a foot?" (a speech error turned "eight-fifty a foot" into "850 a foot"). A rate outside its range is never shown as a line: cheap work has tighter ranges by keyword (paint, trim, underlayment, house wrap…), so "a hundred and fifty a square foot" for paint becomes "did you mean $1.50?". |
+| Questionable sentence | iPhone | Code finds the reasons to doubt an answer — the on-device model failed, a heard price no line took, price words not in the sentence, low confidence, an unclear item, an implausible rate — and marks the sentence with a **?**; a heard price nobody took becomes "$8,500: what is it for?". |
+| "Check prices in the cloud" (**off** by default) | Cloud, only while the switch is on | Every sentence with a number, and every questionable one, is read again by Gemini through Firebase AI Logic (one request, JSON schema). A weak device answer is replaced by a better cloud answer; a confident one is compared, and a disagreement becomes an Ask-now card ("Vanity: $4,200 or $450?"). The phone's answer is shown first; the check gives up after `cloud_timeout_ms`. While the switch is off, the on-device-only model is used and no cloud model is called for a sentence. |
 | Contractor confirms the list | iPhone | No model. Only confirmed lines can leave the phone. |
 | Evening: compare two bids, draft a confirmation email | Cloud (`ONLY_IN_CLOUD`) | Gemini matches line ids of bid A and bid B and writes the email with placeholders (`{{L1}}`, `{{TOTAL}}`); every amount in the table and in the email is filled in by code from the bids. Only the pairing of line ids is cached in Firestore; the table is rebuilt from the bids on every read. |
 
-### What never leaves the phone
+### What leaves the phone
 
-- Audio. It is not stored and not transmitted.
-- Sentence text, except the opt-in re-read of a low-confidence sentence.
-- `CloudLine` is the only shape a line has in the cloud: item, scope, unit, price, quantity, totals — no sentence text, no sentence id. Tests on both sides (Swift and TypeScript) fail if anything else rides along, and the Firestore rules refuse unknown fields.
+- [TBD: one line on sentence text and the cloud switch, after the owner's decision.]
+- Audio: this code never receives or sends audio; it works on the recognized text. [TBD: audit of the iOS app once it records.]
+- `CloudLine` is the only shape a line has in the evening comparison: item, scope, unit, price, quantity, totals — no sentence text, no sentence id. Tests on both sides (Swift and TypeScript) fail if anything else rides along, and the Firestore rules refuse unknown fields.
 
 ## Repository
 
@@ -30,7 +31,7 @@ There are many "voice to estimate" apps for contractors. This one sits on the ot
 | `ios/HeardYouSayCore` | Swift package, no Firebase dependency. `HYSCore`: estimate model, spoken-number normalizer, plausibility checks, sums in cents, checklist, Remote Config defaults. `HYSTools`: the Foundation Models tools, guided-generation spans, sentence router. |
 | `ios/HYSFirebase` | Firebase AI Logic glue (Firebase Apple SDK 12.19.3): hybrid and cloud-only sentence models, App Check debug provider, Remote Config fetch, and a command-line check `hys-smoke`. |
 | `web/core` | TypeScript for the Web table and the cloud half: zod schemas matching the Swift JSON, the normalizer, bid comparison, confirmation email, Firestore cache, Remote Config, App Check. |
-| `shared/fixtures` | Cases both normalizers run (`spoken-numbers.json`) and the synthetic walkthrough sentences used to measure the core (`hys1/`). |
+| `shared/fixtures` | Cases both sides run: spoken numbers (`spoken-numbers.json`), rate plausibility (`plausibility.json`, `gfix-rates.json`), and the synthetic walkthrough sentences used to measure the core (`hys1/`). |
 | `firestore.rules`, `firebase/rules-test` | Firestore security rules and their emulator tests. |
 | `remoteconfig.template.json` | Remote Config parameters with the same defaults as the code (tests check it). |
 
@@ -56,8 +57,9 @@ cd web/core && HYS_APPCHECK_DEBUG_TOKEN_FILE=… npm run live:ai   # 2 Firebase 
 
 - **AI Logic.** iOS: `HybridModel(primary: .systemModel(), secondary: .geminiModel(name:))` with our Foundation Models tools. Web and evening comparison: `InferenceMode.ONLY_IN_CLOUD`. Model names come from Remote Config (`cloud_model`, `compare_model`); defaults use `gemini-3.5-flash-lite`.
 - **App Check.** Debug provider in development; enforced for Firestore. The debug token is registered in the project and kept out of the repository.
-- **Remote Config.** `parse_mode`, `cloud_model`, `compare_model`, `cloud_enabled`, `cloud_confidence_threshold`, `plausibility_rules`.
+- **Remote Config.** `parse_mode`, `cloud_model`, `compare_model`, `cloud_enabled` (master switch), `cloud_check_every_price` (default of the homeowner's switch, `false`), `cloud_confidence_threshold`, `cloud_timeout_ms`, `device_timeout_ms`, `plausibility_rules`. Defaults live in the code; tests check the template against them on both sides.
 - **Firestore.** `users/{uid}/comparisons/{sha256}` and `users/{uid}/runs/{uuid}` with anonymous Auth; a content-addressed `cache/{sha256}` (get and create only) and write-only `runs/{uuid}`. Only the pairing of line ids and counters are stored; rules refuse unknown fields, speech fields, oversized values and timestamps far from server time.
+- **A document budget without Cloud Functions.** On the Spark plan there are no Functions, so the rules count: each new document under `users/{uid}` is written in one transaction with `users/{uid}/meta/quota` going up by exactly one (at most 200) and a receipt `users/{uid}/seq/{n}` naming that one document. One step pays for one document. A new anonymous account starts a new budget; the paths without Auth cannot be counted by rules at all.
 
 ## Pre-existing work
 
