@@ -54,3 +54,7 @@ captures/
 *.jks
 /android/app/release/
 /android/app/debug/
+
+# Firebase emulator logs
+firestore-debug.log*
+ui-debug.log*
