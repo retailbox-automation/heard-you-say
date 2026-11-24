@@ -1,7 +1,8 @@
 // Command-line check of the sentence path on a Mac (macOS 26+ has the same Foundation Models as iOS 26).
-// usage: hys-smoke <fm|hybrid|cloud> <tools|generable> <GoogleService-Info.plist> <in.jsonl {id,text}> <out.jsonl> [limit]
+// usage: hys-smoke <fm|device|hybrid|cloud> <tools|generable> <GoogleService-Info.plist> <in.jsonl {id,text}> <out.jsonl> [limit]
 //   The Apple SDK needs the registered Apple app's plist (a web app id is refused as GOOGLE_APP_ID).
 //   fm      Apple Foundation Models directly (no Firebase)
+//   device  Firebase AI Logic with the on-device Apple model only (no cloud side at all)
 //   hybrid  Firebase AI Logic HybridModel: on-device Apple model first, Gemini only if it is unavailable
 //   cloud   Firebase AI Logic, Gemini only (spends the project's daily quota)
 // Apple model runs on Studio go through tools/studio_gate.sh (batch ≤ 9 min).
@@ -24,15 +25,15 @@ let model: any SentenceModel
 switch backend {
 case "fm":
     model = SystemModelBackend()
-case "hybrid", "cloud":
+case "device", "hybrid", "cloud":
     guard let options = FirebaseOptions(contentsOfFile: a[3]) else {
         FileHandle.standardError.write("cannot read GoogleService-Info.plist at \(a[3])\n".data(using: .utf8)!)
         exit(2)
     }
     configureFirebase(options: options, appCheckDebug: false)
-    model = FirebaseSentenceModel(ai: .firebaseAI(backend: .googleAI()), kind: backend == "hybrid" ? .hybrid : .cloudOnly, cloudModel: config.cloudModel)
+    model = FirebaseSentenceModel(ai: .firebaseAI(backend: .googleAI()), kind: backend == "hybrid" ? .hybrid : backend == "device" ? .onDeviceOnly : .cloudOnly, cloudModel: config.cloudModel)
 default:
-    FileHandle.standardError.write("backend must be fm|hybrid|cloud\n".data(using: .utf8)!)
+    FileHandle.standardError.write("backend must be fm|device|hybrid|cloud\n".data(using: .utf8)!)
     exit(2)
 }
 

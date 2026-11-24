@@ -19,9 +19,10 @@ func inferenceSource(modelVersion: String?, fallbackCloudModel: String) -> Infer
 /// A `SentenceModel` that goes through Firebase AI Logic.
 /// - `hybrid`: `HybridModel(primary: Apple Foundation Models on the device, secondary: Gemini in the cloud)`;
 ///   the cloud answers only when the on-device model is unavailable.
+/// - `onDeviceOnly`: Apple Foundation Models through AI Logic, never the cloud (a "nothing leaves the phone" mode).
 /// - `cloudOnly`: Gemini through AI Logic (used by the router for a weak device answer).
 public struct FirebaseSentenceModel: SentenceModel {
-    public enum Kind: Sendable { case hybrid, cloudOnly }
+    public enum Kind: Sendable { case hybrid, onDeviceOnly, cloudOnly }
 
     let ai: FirebaseAI
     let kind: Kind
@@ -36,6 +37,7 @@ public struct FirebaseSentenceModel: SentenceModel {
     var provider: any LanguageModelProvider {
         switch kind {
         case .hybrid: .hybridModel(primary: .systemModel(), secondary: .geminiModel(name: cloudModel))
+        case .onDeviceOnly: .systemModel()
         case .cloudOnly: .geminiModel(name: cloudModel)
         }
     }
