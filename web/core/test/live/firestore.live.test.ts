@@ -6,7 +6,7 @@ import { doc, getFirestore, setDoc } from "firebase/firestore";
 import { afterAll, describe, expect, it } from "vitest";
 import { compareBids, type CompareResult } from "../../src/compare";
 import { signInAnonymous } from "../../src/firebase";
-import { comparisonCacheFor, toStored } from "../../src/firestore";
+import { comparisonCacheFor, toStored, writeAnonymousRunMeta, writeRunMeta } from "../../src/firestore";
 import { bidA, bidB, ScriptedModel } from "../helpers";
 import { appWithAppCheck, appWithoutAppCheck } from "./setup";
 
@@ -58,6 +58,14 @@ describe("live: anonymous Auth + Firestore with App Check enforced", () => {
   it("another user cannot write into this user's folder", async () => {
     const stored = toStored({ comparison: first.comparison, model: "m", prompt_version: 1, created_at: Date.now(), n_rows: 1, n_missing: 0 });
     await expect(setDoc(doc(db, "users", "someone-else", "comparisons", "d".repeat(64)), stored)).rejects.toThrow(/permission/i);
+  }, 30000);
+
+  it("writes walkthrough counters (metadata only) under users/{uid}/runs and runs/{uuid}", async () => {
+    const meta = { created_at: Date.now(), sentences_on_device: 214, sentences_to_cloud: 3, lines_heard: 9, lines_confirmed: 7, cloud_calls: 2, device_ms_p50: 1600, model: "gemini-3.5-flash-lite", parse_mode: "generable_span" as const };
+    await writeRunMeta(db, uid, crypto.randomUUID(), meta);
+    await writeAnonymousRunMeta(db, crypto.randomUUID(), meta);
+    await expect(writeRunMeta(db, uid, crypto.randomUUID(), { ...meta, note: "x" } as never)).rejects.toThrow();
+    console.log(JSON.stringify({ step: "run-meta", written: 2 }));
   }, 30000);
 
   it("control: a signed-in client WITHOUT App Check is refused", async () => {
