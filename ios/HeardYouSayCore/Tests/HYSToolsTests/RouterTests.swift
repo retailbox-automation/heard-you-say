@@ -231,6 +231,65 @@ struct RouterSwitchOnTests {
         #expect(r.cloudChecked)
     }
 
+    @Test func aLumpSumAndOneEachAtTheSamePriceAgree() async {
+        // Live route run X006: "A new GFCI by the tub, eighty-five." — device lump $85, cloud $85 each.
+        let s = Sentence(id: "s13", text: "A new GFCI by the tub, eighty-five.")
+        let device = ScriptedModel(.device, [.add(item: "GFCI by the tub", price: "eighty-five")])
+        let cloud = ScriptedModel(.cloud("m"), [.add(item: "GFCI", price: "eighty-five", unit: "each")])
+        let r = await parser(device: device, cloud: cloud, checkPrices: true).parse(s)
+        #expect(r.lines.map(\.price) == [85])
+        #expect(asks(r).isEmpty)
+    }
+
+    @Test func aRateAndALumpSumAtTheSameNumberStillDisagree() async {
+        let s = Sentence(id: "s14", text: "Trim, eight-fifty.")
+        let device = ScriptedModel(.device, [.add(item: "trim", price: "eight-fifty")])
+        let cloud = ScriptedModel(.cloud("m"), [.add(item: "trim", price: "eight-fifty", unit: "ft")])
+        let r = await parser(device: device, cloud: cloud, checkPrices: true).parse(s)
+        #expect(asks(r).map(\.reason) == [.cloudDisagrees])
+    }
+
+    @Test func aSlowCloudIsCutOffAndTheDeviceAnswerStays() async {
+        // Live route run: Gemini answered 500 "high demand" after minutes. The walkthrough cannot wait for it.
+        let device = ScriptedModel(.device, [.add(item: "vanity and top", price: "forty-two hundred")])
+        let cloud = SlowModel(seconds: 5)
+        var cfg = HYSConfig.default
+        cfg.cloudTimeout = 0.2
+        let p = SentenceParser(config: cfg, device: device, cloud: cloud, checkPricesInCloud: { true }, cloudAllowed: { true })
+        let started = ContinuousClock.now
+        let r = await p.parse(vanity)
+        #expect(ContinuousClock.now - started < .seconds(2))
+        #expect(r.lines.map(\.price) == [4200])
+        #expect(r.cloudError == "cloud check timed out after 0.2 s")
+        #expect(r.textSent)
+    }
+
+    @Test func aSlowDeviceModelIsCutOffToo() async {
+        // The hybrid model's own cloud fallback (live X008: 184 s) must not hold the sentence either.
+        var cfg = HYSConfig.default
+        cfg.deviceTimeout = 0.2
+        let p = SentenceParser(config: cfg, device: SlowModel(seconds: 5), cloud: nil, checkPricesInCloud: { false }, cloudAllowed: { false })
+        let started = ContinuousClock.now
+        let r = await p.parse(vanity)
+        #expect(ContinuousClock.now - started < .seconds(2))
+        #expect(r.deviceError == "on-device answer timed out after 0.2 s")
+        #expect(r.needsCheck)
+    }
+
+    @Test func theDeviceAnswerIsHandedOverBeforeTheCloudCheck() async {
+        let device = ScriptedModel(.device, [.add(item: "vanity and top", price: "forty-two hundred")])
+        let cloud = ScriptedModel(.cloud("m"), [.add(item: "vanity", price: "forty-two hundred")])
+        let seen = Box()
+        let r = await parser(device: device, cloud: cloud, checkPrices: true).parse(vanity, onDeviceAnswer: { early in
+            await seen.set(early, cloudCallsSoFar: await cloud.prompts.count)
+        })
+        let early = await seen.value
+        #expect(early?.lines.map(\.price) == [4200])
+        #expect(early?.cloudChecked == false)
+        #expect(await seen.cloudCallsSoFar == 0)
+        #expect(r.cloudChecked)
+    }
+
     @Test func aLineTheCloudDoesNotConfirmIsQuestioned() async {
         let device = ScriptedModel(.device, [.add(item: "vanity and top", price: "forty-two hundred")])
         let cloud = ScriptedModel(.cloud("m"), [.owner(item: "vanity")])
@@ -361,6 +420,28 @@ struct RouterSwitchOnTests {
         _ = try await m.spans(for: vanity.text, instructions: "")
         #expect(await local.prompts.count == 1)
         #expect(await hybrid.prompts.count == 1)
+    }
+}
+
+/// A model that takes `seconds` to answer (a stalled network, or the hybrid model's slow cloud fallback).
+private struct SlowModel: SentenceModel {
+    let seconds: Double
+    func respond(to prompt: String, instructions: String, tools: [any Tool]) async throws -> InferenceSource {
+        try await Task.sleep(for: .seconds(seconds))
+        return .cloud("slow")
+    }
+    func spans(for prompt: String, instructions: String) async throws -> ([ModelSpan], InferenceSource) {
+        try await Task.sleep(for: .seconds(seconds))
+        return ([], .cloud("slow"))
+    }
+}
+
+private actor Box {
+    var value: SentenceResult?
+    var cloudCallsSoFar = -1
+    func set(_ r: SentenceResult, cloudCallsSoFar n: Int) {
+        value = r
+        cloudCallsSoFar = n
     }
 }
 

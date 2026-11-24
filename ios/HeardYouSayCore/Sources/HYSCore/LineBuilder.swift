@@ -43,7 +43,7 @@ enum Guards {
     nonisolated(unsafe) static let materialOut = try! Regex(#"labou?r only|you supply|you buy|just labou?r|you'?d provide|you pick it|material'?s on you|you'?d buy"#).ignoresCase()
     nonisolated(unsafe) static let correction = try! Regex(#"\bno\b|actually|scratch that|no wait|make it|i mean"#).ignoresCase()
     /// Price words that mean "no charge" (A4 prompt: included / no charge / "I'll throw it in" → 'no charge').
-    nonisolated(unsafe) static let zeroPriceWords = try! Regex(#"^(?:no charge|free|included|no extra(?: charge)?|nothing|on me|n/c)$"#).ignoresCase()
+    nonisolated(unsafe) static let zeroPriceWords = try! Regex(#"^(?:no charge|free|included|no extra(?: charge)?|nothing|on me|n/c|\$?0(?:\.00)?|zero(?: dollars)?)$"#).ignoresCase()
 
     static func material(_ text: String) -> Bool? {
         if text.contains(materialIn) { return true }
@@ -106,9 +106,11 @@ public struct LineBuilder: Sendable {
                 continue
             }
             var rescued = false
-            if pw.isEmpty, s.kind != .excluded, amounts.count == 1, let only = amounts.first, only.measure == nil, !only.isRange,
+            let prices = amounts.filter { $0.measure == nil }
+            if pw.isEmpty, s.kind != .excluded, prices.count == 1, let only = prices.first, !only.isRange,
                !text.contains(Guards.includedFree) {
-                // No unclear words fired above, so one firm amount in the sentence is this item's price.
+                // No unclear words fired above, so the one firm price in the sentence ("eight hundred square feet"
+                // beside it is a measure) is this item's price.
                 pw = String(text[only.range])
                 rescued = true
             }

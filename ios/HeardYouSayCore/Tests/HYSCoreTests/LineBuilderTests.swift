@@ -80,6 +80,22 @@ struct LineBuilderTests {
         guard case .ask = o.last else { Issue.record("got \(o)"); return }
     }
 
+    @Test func aFlaggedItemWithOneFirmPriceBesideAMeasureBecomesALine() throws {
+        // Live route run X009: the model flagged it unclear; "eight hundred square feet" is a measure, not a price.
+        let text = "Laminate's gonna be, uh, three and a quarter a square foot, and you've got like eight hundred square feet."
+        let l = try #require(onlyLine(build(text, [span("laminate", kind: .unclear, question: "Laminate: firm price?")])))
+        #expect(l.price == 3.25)
+        #expect(l.unit == .sqft)
+        #expect(l.qty == 800)
+    }
+
+    @Test(arguments: ["0", "$0", "zero", "zero dollars"])
+    func zeroAsPriceWordsGivesAZeroLineWhenTheSentenceSaysFree(_ words: String) throws {
+        // Live route run X008: the cloud model copied "0" for "I'll throw in the door stops".
+        let l = try #require(onlyLine(build("I'll throw in the door stops.", [span("door stops", price: words)])))
+        #expect(l.price == 0)
+    }
+
     @Test func noChargeWordsGiveAZeroLine() throws {
         // A4 prompt: "Included / no charge / 'I'll throw it in' → add_line_item with price words 'no charge'".
         let l = try #require(onlyLine(build("And the towel bar, I'll throw that in.", [span("towel bar", price: "no charge")])))

@@ -127,7 +127,10 @@ public struct SentenceParser: Sendable {
         var source: InferenceSource
     }
 
-    public func parse(_ sentence: Sentence, checklist: Checklist? = nil) async -> SentenceResult {
+    /// - Parameter onDeviceAnswer: called with the phone's answer before a cloud check starts, so the screen can
+    ///   show the line at once and update it when the check returns (not called when no check follows).
+    public func parse(_ sentence: Sentence, checklist: Checklist? = nil,
+                      onDeviceAnswer: (@Sendable (SentenceResult) async -> Void)? = nil) async -> SentenceResult {
         let started = ContinuousClock.now
         func ms() -> Double {
             let d = ContinuousClock.now - started
@@ -137,7 +140,11 @@ public struct SentenceParser: Sendable {
         var deviceRun: Run?
         var deviceError: String?
         var cloudCalled = false
-        do { deviceRun = try await run(device, sentence, checklist, mode: config.parseMode) } catch { deviceError = describe(error) }
+        do {
+            deviceRun = try await withTimeout(config.deviceTimeout, "on-device answer") { [self] in
+                try await run(device, sentence, checklist, mode: config.parseMode)
+            }
+        } catch { deviceError = describe(error) }
         let deviceReview = review(deviceRun?.outcomes ?? [], sentence, deviceFailed: deviceRun == nil)
 
         func onPhone(cloudError: String? = nil) -> SentenceResult {
@@ -154,12 +161,15 @@ public struct SentenceParser: Sendable {
         let hasNumber = !SpokenNumber.amounts(in: sentence.text).isEmpty
         let alreadyCloud = deviceRun.map { if case .cloud = $0.source { true } else { false } } ?? false
         guard sentenceTextMayLeave, let cloud, !alreadyCloud, hasNumber || !deviceReview.reasons.isEmpty else { return onPhone() }
+        if let onDeviceAnswer { await onDeviceAnswer(onPhone()) }
 
         cloudCalled = true
         let c: Run
         do {
             // One guided-generation call: tools would cost two cloud requests per sentence (core measurement).
-            c = try await run(cloud, sentence, checklist, mode: .generableSpan)
+            c = try await withTimeout(config.cloudTimeout, "cloud check") { [self] in
+                try await run(cloud, sentence, checklist, mode: .generableSpan)
+            }
         } catch { return onPhone(cloudError: describe(error)) }
 
         if c.outcomes.isEmpty, let d = deviceRun, !d.outcomes.isEmpty { return onPhone(cloudError: "cloud answer was empty") }
@@ -247,7 +257,11 @@ public struct SentenceParser: Sendable {
     func compare(device: [Outcome], cloud: [Outcome]) -> [Outcome] {
         let devLines = device.compactMap { if case let .line(l) = $0 { l } else { nil } }
         var cloudLines = cloud.compactMap { if case let .line(l) = $0 { l } else { nil } }
-        func same(_ a: LineItem, _ b: LineItem) -> Bool { abs(a.price - b.price) < 0.005 && a.unit == b.unit }
+        // A lump sum and "each" with no count say the same price; a rate and a lump sum do not.
+        func same(_ a: LineItem, _ b: LineItem) -> Bool {
+            let single: Set<RateUnit> = [.lump, .each]
+            return abs(a.price - b.price) < 0.005 && (a.unit == b.unit || (single.contains(a.unit) && single.contains(b.unit) && (a.qty ?? 1) == 1 && (b.qty ?? 1) == 1))
+        }
         func price(_ l: LineItem) -> String { Money.format(dollars: l.price) + l.unit.phrase }
         func label(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }
 
@@ -294,7 +308,49 @@ public struct SentenceParser: Sendable {
     }
 }
 
+struct TimedOut: Error, LocalizedError {
+    let what: String
+    let seconds: Double
+    var errorDescription: String? { "\(what) timed out after \(String(format: "%g", seconds)) s" }
+}
+
+/// Runs `op`, but gives up after `seconds`: the caller gets `TimedOut` and the operation is cancelled and left
+/// to finish on its own (a stalled network call may ignore cancellation; the sentence must not wait for it).
+func withTimeout<T: Sendable>(_ seconds: Double, _ what: String, _ op: @escaping @Sendable () async throws -> T) async throws -> T {
+    let once = OnceFlag()
+    return try await withCheckedThrowingContinuation { (cont: CheckedContinuation<T, Error>) in
+        let work = Task {
+            do {
+                let v = try await op()
+                if once.claim() { cont.resume(returning: v) }
+            } catch {
+                if once.claim() { cont.resume(throwing: error) }
+            }
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(seconds))
+            if once.claim() {
+                work.cancel()
+                cont.resume(throwing: TimedOut(what: what, seconds: seconds))
+            }
+        }
+    }
+}
+
+final class OnceFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var done = false
+    func claim() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        if done { return false }
+        done = true
+        return true
+    }
+}
+
 func describe(_ error: Error) -> String {
+    if let d = (error as? LocalizedError)?.errorDescription { return d }
     let ns = error as NSError
     return ns.userInfo[NSLocalizedDescriptionKey] as? String ?? String(describing: error)
 }

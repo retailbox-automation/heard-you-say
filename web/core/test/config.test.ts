@@ -42,6 +42,15 @@ describe("Remote Config — defaults chosen by the core measurement", () => {
   });
 });
 
+describe("Remote Config — model call timeouts", () => {
+  it("defaults 8 s for the cloud check and 20 s for the on-device answer; bad values are reported", () => {
+    expect(DEFAULT_CONFIG.cloud_timeout_ms).toBe(8000);
+    expect(DEFAULT_CONFIG.device_timeout_ms).toBe(20000);
+    expect(configFromRemote({ cloud_timeout_ms: "5000" }).config.cloud_timeout_ms).toBe(5000);
+    expect(configFromRemote({ cloud_timeout_ms: "0", device_timeout_ms: "soon" }).problems.sort()).toEqual(["cloud_timeout_ms", "device_timeout_ms"]);
+  });
+});
+
 describe("Remote Config — kill switch", () => {
   it("an unreadable cloud switch turns the cloud off", () => {
     const r = configFromRemote({ cloud_enabled: "0" });

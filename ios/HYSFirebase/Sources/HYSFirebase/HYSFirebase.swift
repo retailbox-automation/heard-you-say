@@ -89,6 +89,8 @@ public func remoteConfigDefaults() -> [String: String] {
         HYSConfig.Key.cloudCheckEveryPrice: d.cloudCheckEveryPrice ? "true" : "false",
         HYSConfig.Key.cloudConfidenceThreshold: String(d.cloudConfidenceThreshold),
         HYSConfig.Key.plausibilityRules: rules,
+        HYSConfig.Key.cloudTimeoutMs: String(Int((d.cloudTimeout * 1000).rounded())),
+        HYSConfig.Key.deviceTimeoutMs: String(Int((d.deviceTimeout * 1000).rounded())),
     ]
 }
 

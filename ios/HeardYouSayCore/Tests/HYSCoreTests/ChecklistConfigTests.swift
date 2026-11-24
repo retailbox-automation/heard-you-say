@@ -70,6 +70,17 @@ struct ConfigTests {
         #expect(try HYSConfig(remoteValues: ["cloud_check_every_price": "true"]).cloudCheckEveryPrice)
     }
 
+    @Test func modelCallsHaveTimeoutsFromRemoteConfig() throws {
+        #expect(HYSConfig.default.cloudTimeout == 8)
+        #expect(HYSConfig.default.deviceTimeout == 20)
+        let c = try HYSConfig(remoteValues: ["cloud_timeout_ms": "5000", "device_timeout_ms": "15000"])
+        #expect(c.cloudTimeout == 5)
+        #expect(c.deviceTimeout == 15)
+        var problems: [String] = []
+        _ = HYSConfig(remoteValues: ["cloud_timeout_ms": "0", "device_timeout_ms": "soon"], problems: &problems)
+        #expect(problems.sorted() == ["cloud_timeout_ms", "device_timeout_ms"])
+    }
+
     @Test func anUnreadableCheckEveryPriceSwitchStaysOff() {
         var problems: [String] = []
         let c = HYSConfig(remoteValues: ["cloud_check_every_price": "yes"], problems: &problems)

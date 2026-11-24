@@ -25,6 +25,11 @@ public struct HYSConfig: Sendable, Equatable {
     /// A sentence whose lowest line confidence is below this goes to the cloud (when enabled and allowed).
     public var cloudConfidenceThreshold: Double
     public var plausibility: PlausibilityRules
+    /// Seconds the cloud check of one sentence may take before the device answer stands (`cloud_timeout_ms`).
+    public var cloudTimeout: Double = 8
+    /// Seconds the first (on-device or hybrid) answer may take (`device_timeout_ms`); the hybrid model's own
+    /// cloud fallback can otherwise hold a sentence for minutes when Gemini is overloaded.
+    public var deviceTimeout: Double = 20
 
     /// parse_mode default follows the core measurement (variant A4: our own tools, the price handed over as
     /// words, the number computed by code); it won on two independent sentence sets.
@@ -51,6 +56,8 @@ public struct HYSConfig: Sendable, Equatable {
         public static let cloudCheckEveryPrice = "cloud_check_every_price"
         public static let cloudConfidenceThreshold = "cloud_confidence_threshold"
         public static let plausibilityRules = "plausibility_rules"
+        public static let cloudTimeoutMs = "cloud_timeout_ms"
+        public static let deviceTimeoutMs = "device_timeout_ms"
     }
 
     /// Builds the config from Remote Config string values. A value that does not parse keeps its default
@@ -87,6 +94,11 @@ public struct HYSConfig: Sendable, Equatable {
         }
         if let s = v[Key.cloudConfidenceThreshold] {
             if let d = Double(s), (0...1).contains(d) { c.cloudConfidenceThreshold = d } else { problems.append(Key.cloudConfidenceThreshold) }
+        }
+        for (key, set) in [(Key.cloudTimeoutMs, { (c: inout HYSConfig, t: Double) in c.cloudTimeout = t }),
+                           (Key.deviceTimeoutMs, { (c: inout HYSConfig, t: Double) in c.deviceTimeout = t })] {
+            guard let s = v[key] else { continue }
+            if let ms = Int(s), ms > 0, ms <= 120_000 { set(&c, Double(ms) / 1000) } else { problems.append(key) }
         }
         if let s = v[Key.plausibilityRules] {
             if let r = try? JSONDecoder().decode(PlausibilityRules.self, from: Data(s.utf8)) { c.plausibility = r } else { problems.append(Key.plausibilityRules) }

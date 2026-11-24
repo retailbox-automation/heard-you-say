@@ -30,6 +30,16 @@
       "description": "A line whose confidence is below this marks its sentence as questionable (a '?' on the phone; checked in the cloud only while the homeowner's switch is on).",
       "valueType": "NUMBER"
     },
+    "cloud_timeout_ms": {
+      "defaultValue": { "value": "8000" },
+      "description": "Milliseconds the cloud check of one sentence may take; after that the on-device answer stands (an overloaded model can answer after minutes).",
+      "valueType": "NUMBER"
+    },
+    "device_timeout_ms": {
+      "defaultValue": { "value": "20000" },
+      "description": "Milliseconds the first (on-device or hybrid) answer of one sentence may take.",
+      "valueType": "NUMBER"
+    },
     "plausibility_rules": {
       "defaultValue": { "value": "{\"ft\":{\"min\":0.5,\"max\":150},\"sq ft\":{\"min\":0.5,\"max\":150},\"each\":{\"min\":0,\"max\":5000},\"hour\":{\"min\":15,\"max\":300},\"lump\":{\"min\":0,\"max\":250000},\"items\":{\"paint\":{\"sq ft\":{\"min\":0.3,\"max\":15},\"ft\":{\"min\":0.3,\"max\":15}},\"primer\":{\"sq ft\":{\"min\":0.3,\"max\":15},\"ft\":{\"min\":0.3,\"max\":15}},\"stain\":{\"sq ft\":{\"min\":0.3,\"max\":15},\"ft\":{\"min\":0.3,\"max\":15}},\"baseboard\":{\"ft\":{\"min\":0.5,\"max\":30}},\"base shoe\":{\"ft\":{\"min\":0.5,\"max\":30}},\"quarter round\":{\"ft\":{\"min\":0.5,\"max\":30}},\"trim\":{\"ft\":{\"min\":0.5,\"max\":30}},\"molding\":{\"ft\":{\"min\":0.5,\"max\":30}},\"moulding\":{\"ft\":{\"min\":0.5,\"max\":30}},\"casing\":{\"ft\":{\"min\":0.5,\"max\":30}},\"caulk\":{\"ft\":{\"min\":0.3,\"max\":15}},\"underlayment\":{\"sq ft\":{\"min\":0.1,\"max\":5}},\"house wrap\":{\"sq ft\":{\"min\":0.1,\"max\":5}},\"housewrap\":{\"sq ft\":{\"min\":0.1,\"max\":5}},\"insulation\":{\"sq ft\":{\"min\":0.3,\"max\":10}},\"sod\":{\"sq ft\":{\"min\":0.2,\"max\":5}},\"drywall\":{\"sq ft\":{\"min\":0.5,\"max\":15}}}}" },
       "description": "Price ranges per unit, plus tighter ranges for cheap work by keyword ('paint' also matches 'Interior painting'; the key with most words wins). A price outside becomes an Ask-now card instead of a line, with a guess when a ×100 speech error explains it.",

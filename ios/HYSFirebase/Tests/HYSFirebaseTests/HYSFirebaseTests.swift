@@ -25,7 +25,8 @@ struct HYSFirebaseTests {
         #expect(problems.isEmpty)
         #expect(back == HYSConfig.default)
         #expect(Set(d.keys) == [HYSConfig.Key.parseMode, HYSConfig.Key.cloudModel, HYSConfig.Key.compareModel, HYSConfig.Key.cloudEnabled,
-                                HYSConfig.Key.cloudCheckEveryPrice, HYSConfig.Key.cloudConfidenceThreshold, HYSConfig.Key.plausibilityRules])
+                                HYSConfig.Key.cloudCheckEveryPrice, HYSConfig.Key.cloudConfidenceThreshold, HYSConfig.Key.plausibilityRules,
+                                HYSConfig.Key.cloudTimeoutMs, HYSConfig.Key.deviceTimeoutMs])
     }
 
     @Test func webConfigBecomesFirebaseOptions() throws {

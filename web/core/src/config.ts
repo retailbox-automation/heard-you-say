@@ -14,6 +14,10 @@ export interface HysConfig {
   /** The homeowner's "Check prices in the cloud" switch, default value. Off: sentence text is never sent. */
   cloud_check_every_price: boolean;
   cloud_confidence_threshold: number;
+  /** The cloud check of one sentence may take this long before the device answer stands. */
+  cloud_timeout_ms: number;
+  /** The first (on-device or hybrid) answer may take this long. */
+  device_timeout_ms: number;
   plausibility_rules: Record<"ft" | "sq ft" | "each" | "hour" | "lump", PriceRange> & { items: Record<string, Record<string, PriceRange>> };
 }
 
@@ -24,6 +28,8 @@ export const DEFAULT_CONFIG: HysConfig = {
   cloud_enabled: true,
   cloud_check_every_price: false,
   cloud_confidence_threshold: 0.6,
+  cloud_timeout_ms: 8000,
+  device_timeout_ms: 20000,
   plausibility_rules: {
     ft: { min: 0.5, max: 150 },
     "sq ft": { min: 0.5, max: 150 },
@@ -91,6 +97,12 @@ export function configFromRemote(values: Record<string, string>): { config: HysC
     const d = Number(v.cloud_confidence_threshold);
     if (v.cloud_confidence_threshold.trim() !== "" && Number.isFinite(d) && d >= 0 && d <= 1) config.cloud_confidence_threshold = d;
     else problems.push("cloud_confidence_threshold");
+  }
+  for (const k of ["cloud_timeout_ms", "device_timeout_ms"] as const) {
+    if (v[k] === undefined) continue;
+    const ms = Number(v[k]);
+    if (/^\d+$/.test(v[k]) && ms > 0 && ms <= 120000) config[k] = ms;
+    else problems.push(k);
   }
   if (v.plausibility_rules !== undefined) {
     try {
