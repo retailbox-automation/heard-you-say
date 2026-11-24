@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_CONFIG } from "../src/config";
 import { checkRate } from "../src/plausibility";
+import { spokenAmounts } from "../src/normalize";
 import type { RateUnit } from "../src/schemas";
 
 type Case = { id: string; item: string; unit: RateUnit; price: number; qty: number | null; verdict: "ok" | "implausible"; suggestion: number | null };
@@ -64,5 +65,23 @@ describe("must-not-flag — gold prices of the measurement sets pass", () => {
     const r = flaggedGold(readFileSync(path, "utf8"), skip);
     console.log(`must-not-flag ${path}: checked ${r.checked}, flagged ${r.flagged.length}`);
     expect(r.flagged).toEqual([]);
+  });
+});
+
+type GfixCase = { id: string; text: string; amounts: [number, RateUnit | null, "ft" | "sq ft" | null][]; rate: number; item: string; unit: RateUnit; qty: number | null; verdict: "ok" | "implausible"; suggestion: number | null };
+const gfix = (JSON.parse(fixture("gfix-rates.json")) as { cases: GfixCase[] }).cases;
+
+describe("GFIX rates — normalizer reads the rate, default rules judge it", () => {
+  it("has 75 cases, 35 of them x100 traps", () => {
+    expect(gfix.length).toBe(75);
+    expect(gfix.filter((c) => c.verdict === "implausible").length).toBe(35);
+  });
+
+  it.each(gfix.map((c) => [`${c.id} ${c.text}`, c] as const))("%s", (_n, c) => {
+    const got = spokenAmounts(c.text);
+    expect(got.map((a) => [a.value, a.unit, a.measure])).toEqual(c.amounts);
+    const price = got[c.rate]!.value;
+    const want = c.verdict === "ok" ? { ok: true } : { ok: false, suggestion: c.suggestion };
+    expect(checkRate(rules, { price, unit: c.unit, qty: c.qty, item: c.item })).toEqual(want);
   });
 });

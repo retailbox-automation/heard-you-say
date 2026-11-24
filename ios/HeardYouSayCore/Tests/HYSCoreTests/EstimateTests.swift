@@ -93,6 +93,34 @@ struct PlausibilityTests {
         }
     }
 
+    @Test func gfixRatesAreReadByTheNormalizerAndJudgedByTheDefaultRules() throws {
+        // shared/fixtures/gfix-rates.json: 75 rate sentences, 35 of them x100 traps (same cases in web/core).
+        struct G: Decodable {
+            let id, text, item, unit, verdict: String
+            let amounts: [[Amount]]
+            let rate: Int
+            let qty, suggestion: Double?
+            enum Amount: Decodable, Equatable {
+                case number(Double), text(String), none
+                init(from d: Decoder) throws {
+                    let c = try d.singleValueContainer()
+                    if c.decodeNil() { self = .none } else if let v = try? c.decode(Double.self) { self = .number(v) } else { self = .text(try c.decode(String.self)) }
+                }
+            }
+        }
+        struct File: Decodable { let cases: [G] }
+        let cases = try JSONDecoder().decode(File.self, from: Fixtures.data("gfix-rates.json")).cases
+        #expect(cases.count == 75)
+        for c in cases {
+            let got = SpokenNumber.amounts(in: c.text)
+            let gotRows: [[G.Amount]] = got.map { [.number($0.value), $0.unit.map { .text($0.rawValue) } ?? .none, $0.measure.map { .text($0.rawValue) } ?? .none] }
+            #expect(gotRows == c.amounts, "\(c.id) \(c.text)")
+            guard c.rate < got.count, let unit = RateUnit(rawValue: c.unit) else { Issue.record("\(c.id): no rate"); continue }
+            let want: PlausibilityVerdict = c.verdict == "ok" ? .ok : .implausible(suggestion: c.suggestion)
+            #expect(rules.check(price: got[c.rate].value, unit: unit, qty: c.qty, item: c.item) == want, "\(c.id) \(c.item)")
+        }
+    }
+
     @Test(arguments: ["hys1/phrases.jsonl", "hys1/holdout.jsonl"])
     func goldPricesOfTheMeasurementSetsAreNeverFlagged(_ file: String) throws {
         // Must-not-flag: every priced line of the gold sets passes (a false "?" costs the homeowner a question).

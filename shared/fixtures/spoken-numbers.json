@@ -698,6 +698,35 @@
           null
         ]
       ]
+    },
+    {
+      "id": "GC-T08",
+      "src": "gfix",
+      "text": "Flooring, three twenty-five a square foot.",
+      "amounts": [
+        [
+          3.25,
+          "sq ft",
+          null
+        ]
+      ]
+    },
+    {
+      "id": "GC-R03",
+      "src": "gfix",
+      "text": "Ballpark, eight to nine-fifty for the shower.",
+      "amounts": [
+        [
+          800,
+          null,
+          null
+        ],
+        [
+          950,
+          null,
+          null
+        ]
+      ]
     }
   ]
 }

@@ -1,0 +1,1385 @@
+{
+ "about": "75 rate sentences from the GCODE/GFIX fixture lanes (synthetic), accepted for HYSW on 2026-11-24. Both sides check: the normalizer reads 'amounts' from 'text'; the amount at index 'rate' is the rate; with the default rules a x100 trap ('Paint's a hundred and fifty a square foot') is implausible with the /100 guess and every other rate passes. GCODE's own per-item bands are not used: the default keyword ranges decide.",
+ "cases": [
+  {
+   "id": "GC-T01",
+   "text": "Baseboards are eight-fifty a foot, maybe a hundred and twenty feet.",
+   "amounts": [
+    [
+     8.5,
+     "ft",
+     null
+    ],
+    [
+     120,
+     null,
+     "ft"
+    ]
+   ],
+   "rate": 0,
+   "item": "baseboards",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-T02",
+   "text": "Base sports, 850 a foot, maybe 120 feet.",
+   "amounts": [
+    [
+     850,
+     "ft",
+     null
+    ],
+    [
+     120,
+     null,
+     "ft"
+    ]
+   ],
+   "rate": 0,
+   "item": "baseboards",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 8.5
+  },
+  {
+   "id": "GC-T03",
+   "text": "Tile is fourteen a foot, supply and install.",
+   "amounts": [
+    [
+     14,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "tile",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-T04",
+   "text": "Tile's fourteen hundred a foot.",
+   "amounts": [
+    [
+     1400,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "tile",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 14.0
+  },
+  {
+   "id": "GC-T05",
+   "text": "Paint's a buck-fifty a square foot.",
+   "amounts": [
+    [
+     1.5,
+     "sq ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "paint",
+   "unit": "sq ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-T06",
+   "text": "Paint's a hundred and fifty a square foot.",
+   "amounts": [
+    [
+     150,
+     "sq ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "paint",
+   "unit": "sq ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 1.5
+  },
+  {
+   "id": "GC-T07",
+   "text": "Laminate's three and a quarter a square foot.",
+   "amounts": [
+    [
+     3.25,
+     "sq ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "laminate",
+   "unit": "sq ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-T09",
+   "text": "Fence is thirty-five a foot.",
+   "amounts": [
+    [
+     35,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "fence",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-T10",
+   "text": "Fence, thirty-five hundred a foot.",
+   "amounts": [
+    [
+     3500,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "fence",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 35.0
+  },
+  {
+   "id": "GC-T11",
+   "text": "Crown molding, six-fifty a foot.",
+   "amounts": [
+    [
+     6.5,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "crown molding",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-T12",
+   "text": "Crown, six hundred and fifty a foot.",
+   "amounts": [
+    [
+     650,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "crown molding",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 6.5
+  },
+  {
+   "id": "GC-C01",
+   "text": "Baseboard's two-fifty a foot, no, two and a quarter a foot.",
+   "amounts": [
+    [
+     2.5,
+     "ft",
+     null
+    ],
+    [
+     2.25,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 1,
+   "item": "baseboard",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-C04",
+   "text": "Tile, twelve a foot... sorry, fourteen a foot.",
+   "amounts": [
+    [
+     12,
+     "ft",
+     null
+    ],
+    [
+     14,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 1,
+   "item": "tile",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-X001",
+   "text": "Fence is thirty-five a foot, call it a hundred and fifty feet.",
+   "amounts": [
+    [
+     35,
+     "ft",
+     null
+    ],
+    [
+     150,
+     null,
+     "ft"
+    ]
+   ],
+   "rate": 0,
+   "item": "fence",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-X009",
+   "text": "Laminate's three and a quarter a square foot, about eight hundred square feet.",
+   "amounts": [
+    [
+     3.25,
+     "sq ft",
+     null
+    ],
+    [
+     800,
+     null,
+     "sq ft"
+    ]
+   ],
+   "rate": 0,
+   "item": "laminate",
+   "unit": "sq ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-G00",
+   "text": "Baseboard runs 2.25 a foot.",
+   "amounts": [
+    [
+     2.25,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "baseboard",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-H00",
+   "text": "Baseboard, 225 a foot.",
+   "amounts": [
+    [
+     225.0,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "baseboard",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 2.25
+  },
+  {
+   "id": "GC-G01",
+   "text": "Quarter round runs 1.5 a foot.",
+   "amounts": [
+    [
+     1.5,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "quarter round",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-H01",
+   "text": "Quarter round, 150 a foot.",
+   "amounts": [
+    [
+     150.0,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "quarter round",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 1.5
+  },
+  {
+   "id": "GC-G02",
+   "text": "Shoe molding runs 1.75 a foot.",
+   "amounts": [
+    [
+     1.75,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "shoe molding",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-H02",
+   "text": "Shoe molding, 175 a foot.",
+   "amounts": [
+    [
+     175.0,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "shoe molding",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 1.75
+  },
+  {
+   "id": "GC-G03",
+   "text": "Casing runs 3.5 a foot.",
+   "amounts": [
+    [
+     3.5,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "casing",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-H03",
+   "text": "Casing, 350 a foot.",
+   "amounts": [
+    [
+     350.0,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "casing",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 3.5
+  },
+  {
+   "id": "GC-G04",
+   "text": "Door trim runs 4 a foot.",
+   "amounts": [
+    [
+     4,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "door trim",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-H04",
+   "text": "Door trim, 400 a foot.",
+   "amounts": [
+    [
+     400,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "door trim",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 4.0
+  },
+  {
+   "id": "GC-G05",
+   "text": "Window trim runs 4.5 a foot.",
+   "amounts": [
+    [
+     4.5,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "window trim",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-H05",
+   "text": "Window trim, 450 a foot.",
+   "amounts": [
+    [
+     450.0,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "window trim",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 4.5
+  },
+  {
+   "id": "GC-G06",
+   "text": "Chair rail runs 5 a foot.",
+   "amounts": [
+    [
+     5,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "chair rail",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-H06",
+   "text": "Chair rail, 500 a foot.",
+   "amounts": [
+    [
+     500,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "chair rail",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 5.0
+  },
+  {
+   "id": "GC-G07",
+   "text": "Wainscot runs 9 a foot.",
+   "amounts": [
+    [
+     9,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "wainscot",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-H07",
+   "text": "Wainscot, 900 a foot.",
+   "amounts": [
+    [
+     900,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "wainscot",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 9.0
+  },
+  {
+   "id": "GC-G08",
+   "text": "Shiplap runs 7 a foot.",
+   "amounts": [
+    [
+     7,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "shiplap",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-H08",
+   "text": "Shiplap, 700 a foot.",
+   "amounts": [
+    [
+     700,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "shiplap",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 7.0
+  },
+  {
+   "id": "GC-G09",
+   "text": "Tile backsplash runs 18 a foot.",
+   "amounts": [
+    [
+     18,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "tile backsplash",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-H09",
+   "text": "Tile backsplash, 1800 a foot.",
+   "amounts": [
+    [
+     1800,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "tile backsplash",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 18.0
+  },
+  {
+   "id": "GC-G10",
+   "text": "Subway tile runs 16 a foot.",
+   "amounts": [
+    [
+     16,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "subway tile",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-H10",
+   "text": "Subway tile, 1600 a foot.",
+   "amounts": [
+    [
+     1600,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "subway tile",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 16.0
+  },
+  {
+   "id": "GC-G11",
+   "text": "Floor tile runs 12 a foot.",
+   "amounts": [
+    [
+     12,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "floor tile",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-H11",
+   "text": "Floor tile, 1200 a foot.",
+   "amounts": [
+    [
+     1200,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "floor tile",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 12.0
+  },
+  {
+   "id": "GC-G12",
+   "text": "Hardwood runs 9 a square foot.",
+   "amounts": [
+    [
+     9,
+     "sq ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "hardwood",
+   "unit": "sq ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-H12",
+   "text": "Hardwood, 900 a square foot.",
+   "amounts": [
+    [
+     900,
+     "sq ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "hardwood",
+   "unit": "sq ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 9.0
+  },
+  {
+   "id": "GC-G13",
+   "text": "Engineered hardwood runs 8 a square foot.",
+   "amounts": [
+    [
+     8,
+     "sq ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "engineered hardwood",
+   "unit": "sq ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-H13",
+   "text": "Engineered hardwood, 800 a square foot.",
+   "amounts": [
+    [
+     800,
+     "sq ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "engineered hardwood",
+   "unit": "sq ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 8.0
+  },
+  {
+   "id": "GC-G14",
+   "text": "Laminate runs 3.25 a square foot.",
+   "amounts": [
+    [
+     3.25,
+     "sq ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "laminate",
+   "unit": "sq ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-H14",
+   "text": "Laminate, 325 a square foot.",
+   "amounts": [
+    [
+     325.0,
+     "sq ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "laminate",
+   "unit": "sq ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 3.25
+  },
+  {
+   "id": "GC-G15",
+   "text": "Vinyl plank runs 4.5 a square foot.",
+   "amounts": [
+    [
+     4.5,
+     "sq ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "vinyl plank",
+   "unit": "sq ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-H15",
+   "text": "Vinyl plank, 450 a square foot.",
+   "amounts": [
+    [
+     450.0,
+     "sq ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "vinyl plank",
+   "unit": "sq ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 4.5
+  },
+  {
+   "id": "GC-G16",
+   "text": "Carpet runs 3 a square foot.",
+   "amounts": [
+    [
+     3,
+     "sq ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "carpet",
+   "unit": "sq ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-H16",
+   "text": "Carpet, 300 a square foot.",
+   "amounts": [
+    [
+     300,
+     "sq ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "carpet",
+   "unit": "sq ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 3.0
+  },
+  {
+   "id": "GC-G17",
+   "text": "Tile floor runs 11 a square foot.",
+   "amounts": [
+    [
+     11,
+     "sq ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "tile floor",
+   "unit": "sq ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-H17",
+   "text": "Tile floor, 1100 a square foot.",
+   "amounts": [
+    [
+     1100,
+     "sq ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "tile floor",
+   "unit": "sq ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 11.0
+  },
+  {
+   "id": "GC-G18",
+   "text": "Epoxy runs 6 a square foot.",
+   "amounts": [
+    [
+     6,
+     "sq ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "epoxy",
+   "unit": "sq ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-H18",
+   "text": "Epoxy, 600 a square foot.",
+   "amounts": [
+    [
+     600,
+     "sq ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "epoxy",
+   "unit": "sq ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 6.0
+  },
+  {
+   "id": "GC-G19",
+   "text": "Stain runs 2 a square foot.",
+   "amounts": [
+    [
+     2,
+     "sq ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "stain",
+   "unit": "sq ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-H19",
+   "text": "Stain, 200 a square foot.",
+   "amounts": [
+    [
+     200,
+     "sq ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "stain",
+   "unit": "sq ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 2.0
+  },
+  {
+   "id": "GC-Q100",
+   "text": "Interior paint is 2.5 a square foot.",
+   "amounts": [
+    [
+     2.5,
+     "sq ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "interior paint",
+   "unit": "sq ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-Q200",
+   "text": "Interior paint, 250 a square foot.",
+   "amounts": [
+    [
+     250.0,
+     "sq ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "interior paint",
+   "unit": "sq ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 2.5
+  },
+  {
+   "id": "GC-Q101",
+   "text": "Ceiling paint is 1.75 a square foot.",
+   "amounts": [
+    [
+     1.75,
+     "sq ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "ceiling paint",
+   "unit": "sq ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-Q201",
+   "text": "Ceiling paint, 175 a square foot.",
+   "amounts": [
+    [
+     175.0,
+     "sq ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "ceiling paint",
+   "unit": "sq ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 1.75
+  },
+  {
+   "id": "GC-Q102",
+   "text": "Deck boards is 6 a foot.",
+   "amounts": [
+    [
+     6,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "deck boards",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-Q202",
+   "text": "Deck boards, 600 a foot.",
+   "amounts": [
+    [
+     600,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "deck boards",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 6.0
+  },
+  {
+   "id": "GC-Q103",
+   "text": "Deck railing is 45 a foot.",
+   "amounts": [
+    [
+     45,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "deck railing",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-Q203",
+   "text": "Deck railing, 4500 a foot.",
+   "amounts": [
+    [
+     4500,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "deck railing",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 45.0
+  },
+  {
+   "id": "GC-Q104",
+   "text": "Soffit is 4 a foot.",
+   "amounts": [
+    [
+     4,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "soffit",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-Q204",
+   "text": "Soffit, 400 a foot.",
+   "amounts": [
+    [
+     400,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "soffit",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 4.0
+  },
+  {
+   "id": "GC-Q105",
+   "text": "Fascia is 5 a foot.",
+   "amounts": [
+    [
+     5,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "fascia",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-Q205",
+   "text": "Fascia, 500 a foot.",
+   "amounts": [
+    [
+     500,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "fascia",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 5.0
+  },
+  {
+   "id": "GC-Q106",
+   "text": "Frieze board is 6.5 a foot.",
+   "amounts": [
+    [
+     6.5,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "frieze board",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-Q206",
+   "text": "Frieze board, 650 a foot.",
+   "amounts": [
+    [
+     650.0,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "frieze board",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 6.5
+  },
+  {
+   "id": "GC-Q107",
+   "text": "Drip edge is 2 a foot.",
+   "amounts": [
+    [
+     2,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "drip edge",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-Q207",
+   "text": "Drip edge, 200 a foot.",
+   "amounts": [
+    [
+     200,
+     "ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "drip edge",
+   "unit": "ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 2.0
+  },
+  {
+   "id": "GC-Q108",
+   "text": "Underlayment is 0.85 a square foot.",
+   "amounts": [
+    [
+     0.85,
+     "sq ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "underlayment",
+   "unit": "sq ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-Q208",
+   "text": "Underlayment, 85 a square foot.",
+   "amounts": [
+    [
+     85.0,
+     "sq ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "underlayment",
+   "unit": "sq ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 0.85
+  },
+  {
+   "id": "GC-Q109",
+   "text": "House wrap is 0.6 a square foot.",
+   "amounts": [
+    [
+     0.6,
+     "sq ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "house wrap",
+   "unit": "sq ft",
+   "qty": null,
+   "x100_trap": false,
+   "verdict": "ok",
+   "suggestion": null
+  },
+  {
+   "id": "GC-Q209",
+   "text": "House wrap, 60 a square foot.",
+   "amounts": [
+    [
+     60.0,
+     "sq ft",
+     null
+    ]
+   ],
+   "rate": 0,
+   "item": "house wrap",
+   "unit": "sq ft",
+   "qty": null,
+   "x100_trap": true,
+   "verdict": "implausible",
+   "suggestion": 0.6
+  }
+ ]
+}
