@@ -1,0 +1,40 @@
+{"backend":"device","source":"device","records":[{"item":"closet drywall","type":"line","price":1100,"unit":"lump","confidence":1}],"mode":"tools_span","ms":1848.349584,"id":"X061"}
+{"id":"X062","source":"device","records":[],"backend":"device","mode":"tools_span","ms":868.052708}
+{"id":"X063","mode":"tools_span","ms":1890.3819170000002,"records":[{"qty":90,"type":"line","unit":"ft","item":"gutters","price":8,"confidence":1}],"source":"device","backend":"device"}
+{"backend":"device","source":"device","mode":"tools_span","ms":1808.791166,"records":[{"unit":"lump","type":"line","item":"exterior trim","price":1400,"confidence":1}],"id":"X064"}
+{"source":"device","backend":"device","ms":866.9035,"id":"X065","records":[],"mode":"tools_span"}
+{"backend":"device","source":"device","id":"X066","ms":1931.437625,"mode":"tools_span","records":[{"type":"line","item":"cabinet painting","unit":"lump","price":2800,"includes_material":false,"confidence":1}]}
+{"records":[{"price":280,"type":"line","unit":"lump","item":"dryer vent run","confidence":1}],"id":"X067","mode":"tools_span","ms":1828.559,"backend":"device","source":"device"}
+{"source":"device","backend":"device","ms":1809.281792,"id":"X068","records":[{"item":"toilet","unit":"lump","price":95,"confidence":1,"type":"line"}],"mode":"tools_span"}
+{"records":[],"id":"X069","mode":"tools_span","ms":888.022709,"backend":"device","source":"device"}
+{"backend":"device","records":[{"unit":"lump","type":"line","item":"doorway","confidence":1,"price":800}],"ms":1781.692916,"id":"X070","mode":"tools_span","source":"device"}
+{"id":"X071","source":"device","mode":"tools_span","backend":"device","ms":1958.8775,"records":[{"type":"line","confidence":1,"unit":"lump","price":125,"item":"outlet"}]}
+{"records":[{"type":"line","confidence":1,"unit":"lump","price":150,"item":"tankless flush"}],"id":"X072","mode":"tools_span","ms":1729.285666,"backend":"device","source":"device"}
+{"id":"X073","mode":"tools_span","source":"device","ms":1805.834417,"records":[{"type":"line","unit":"lump","price":250,"confidence":1,"item":"fence gate repair"}],"backend":"device"}
+{"backend":"device","id":"X074","ms":1359.499125,"mode":"tools_span","records":[{"type":"excluded","item":"outlet covers"}],"source":"device"}
+{"backend":"device","mode":"tools_span","ms":1411.686083,"records":[{"type":"excluded","item":"abatement"}],"source":"device","id":"X075"}
+{"ms":1770.7255,"records":[{"type":"line","unit":"lump","price":400,"confidence":1,"item":"pocket door"}],"id":"X076","backend":"device","mode":"tools_span","source":"device"}
+{"backend":"device","records":[{"item":"mold remediation","type":"line","confidence":1,"unit":"lump","price":3800}],"ms":1913.539584,"id":"X077","mode":"tools_span","source":"device"}
+{"backend":"device","id":"X078","ms":1687.367417,"mode":"tools_span","records":[{"reason":"unclear_price","type":"ask","question":"what is the exact price for the baseboard?","item":"baseboard"}],"source":"device"}
+{"backend":"device","id":"X079","ms":1801.861459,"mode":"tools_span","records":[{"unit":"lump","type":"line","item":"fascia board","confidence":1,"price":900}],"source":"device"}
+{"mode":"tools_span","id":"X080","backend":"device","source":"device","records":[{"type":"line","price":1500,"unit":"lump","item":"tub","confidence":1}],"ms":1799.08975}
+{"id":"X081","mode":"tools_span","ms":1901.567375,"records":[{"type":"line","unit":"lump","confidence":1,"price":110,"item":"newel post"}],"source":"device","backend":"device"}
+{"mode":"tools_span","id":"X082","backend":"device","source":"device","records":[{"unit":"lump","confidence":1,"type":"line","price":275,"item":"roof vent flashing"}],"ms":1938.638167}
+{"mode":"tools_span","source":"device","ms":1925.419125,"backend":"device","records":[{"type":"line","unit":"lump","price":160,"confidence":1,"item":"re-keying locks"}],"id":"X083"}
+{"mode":"tools_span","id":"X084","ms":2873.748208,"source":"device","records":[{"type":"line","unit":"lump","price":450,"confidence":1,"item":"duct cleaning"},{"type":"line","unit":"lump","price":100,"confidence":1,"item":"dryer vent cleaning"}],"backend":"device"}
+{"id":"X085","source":"device","records":[{"type":"excluded","item":"permit"}],"backend":"device","mode":"tools_span","ms":1358.637041}
+{"id":"X086","source":"device","mode":"tools_span","backend":"device","ms":1835.213334,"records":[{"type":"line","confidence":1,"unit":"lump","price":85,"item":"lockset"}]}
+{"records":[{"item":"lvp","type":"line","price":4,"unit":"each","confidence":0.55},{"item":"lvp","type":"ask","reason":"missing_quantity","question":"Lvp: how many?"},{"item":"hardwood","type":"line","price":8,"unit":"ft","confidence":1},{"item":"hardwood","type":"ask","reason":"missing_quantity","question":"Hardwood: how many feet?"}],"backend":"device","mode":"tools_span","ms":2738.436375,"id":"X087","source":"device"}
+{"id":"X088","backend":"device","mode":"tools_span","ms":1826.901625,"records":[{"reason":"unclear_price","type":"ask","question":"when will you provide numbers","item":"Tub surround"}],"source":"device"}
+{"id":"X089","backend":"device","mode":"tools_span","ms":1839.5285,"records":[{"type":"line","confidence":1,"price":6000,"item":"French drain","unit":"lump"}],"source":"device"}
+{"id":"X090","source":"device","records":[{"type":"line","price":3500,"unit":"lump","item":"deck sealing","confidence":1}],"backend":"device","mode":"tools_span","ms":2009.04525}
+{"source":"device","ms":1816.229166,"mode":"tools_span","records":[{"item":"whole-house repipe","confidence":1,"price":9000,"unit":"lump","type":"line"}],"id":"X091","backend":"device"}
+{"records":[{"unit":"lump","confidence":1,"type":"line","item":"hardwood","price":800}],"id":"X092","mode":"tools_span","ms":1793.851375,"backend":"device","source":"device"}
+{"id":"X093","mode":"tools_span","ms":1347.581167,"records":[],"source":"device","backend":"device"}
+{"backend":"device","source":"device","id":"X094","ms":1756.271375,"mode":"tools_span","records":[{"type":"line","price":700,"unit":"lump","item":"crown molding","confidence":1}]}
+{"backend":"device","id":"X095","source":"device","mode":"tools_span","ms":1889.70575,"records":[{"unit":"lump","confidence":1,"type":"line","item":"toilet","price":325}]}
+{"backend":"device","source":"device","mode":"tools_span","ms":2783.0045410000002,"records":[{"price":900,"type":"line","item":"sill plate","unit":"lump","confidence":1},{"price":1250,"type":"line","item":"sister joists","unit":"lump","confidence":1}],"id":"X096"}
+{"records":[{"price":550,"confidence":1,"unit":"lump","item":"reglazing tub","type":"line"}],"id":"X097","mode":"tools_span","ms":1830.504375,"backend":"device","source":"device"}
+{"backend":"device","id":"X098","ms":1840.250667,"mode":"tools_span","records":[{"reason":"unclear_price","type":"ask","question":"what is the exact price for repipe","item":"repipe"}],"source":"device"}
+{"id":"X099","source":"device","records":[{"confidence":1,"price":850,"type":"line","item":"shower door","unit":"lump"},{"confidence":1,"price":60,"type":"line","item":"towel bars","unit":"lump"}],"backend":"device","mode":"tools_span","ms":2951.080125}
+{"source":"device","ms":1912.124292,"mode":"tools_span","records":[{"item":"backsplash","type":"line","unit":"lump","price":950,"confidence":0.85}],"id":"X100","backend":"device"}
