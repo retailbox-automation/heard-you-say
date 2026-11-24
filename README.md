@@ -13,9 +13,9 @@ There are many "voice to estimate" apps for contractors. This one sits on the ot
 | Contractor speaks during the walkthrough | iPhone, offline | Apple's on-device speech recognition (Speech framework). **This is not Firebase AI Logic** — it is the system API; we only use its text. |
 | Each finished sentence → estimate line | iPhone, offline | Firebase AI Logic `HybridModel` with Apple Foundation Models as the primary model and our own tools `add_line_item`, `tick_checklist`, `flag_unclear`. The model copies the item and the price **words**; code turns "forty-two hundred" into 4200, checks the unit, the plausibility and the sum. |
 | Something is missing or odd | iPhone | An **Ask now** card: "Tile: is material included?", "Baseboards: did you mean $8.50 a foot?" (a speech error turned "eight-fifty a foot" into "850 a foot"). |
-| Weak device answer | Cloud, only if allowed | The sentence **text** (never audio) is re-read by Gemini through Firebase AI Logic — only when the device answer has low confidence, the cloud is switched on in Remote Config and the user allows it. |
+| Weak device answer | Cloud, only if allowed | The sentence **text** (never audio) is re-read by Gemini through Firebase AI Logic — only when the device answer is weak (low confidence, price words not in the sentence, a spoken price no line accounts for, or the on-device model refused), the cloud is switched on in Remote Config and the user allows it. Without that, even the hybrid model is replaced by the on-device-only model. |
 | Contractor confirms the list | iPhone | No model. Only confirmed lines can leave the phone. |
-| Evening: compare two bids, draft a confirmation email | Cloud (`ONLY_IN_CLOUD`) | Gemini matches line ids of bid A and bid B; every amount in the table and in the email is taken from the bids by code. The table is cached in Firestore. |
+| Evening: compare two bids, draft a confirmation email | Cloud (`ONLY_IN_CLOUD`) | Gemini matches line ids of bid A and bid B and writes the email with placeholders (`{{L1}}`, `{{TOTAL}}`); every amount in the table and in the email is filled in by code from the bids. Only the pairing of line ids is cached in Firestore; the table is rebuilt from the bids on every read. |
 
 ### What never leaves the phone
 
@@ -57,7 +57,7 @@ cd web/core && HYS_APPCHECK_DEBUG_TOKEN_FILE=… npm run live:ai   # 2 Firebase 
 - **AI Logic.** iOS: `HybridModel(primary: .systemModel(), secondary: .geminiModel(name:))` with our Foundation Models tools. Web and evening comparison: `InferenceMode.ONLY_IN_CLOUD`. Model names come from Remote Config (`cloud_model`, `compare_model`); defaults use `gemini-3.5-flash-lite`.
 - **App Check.** Debug provider in development; enforced for Firestore. The debug token is registered in the project and kept out of the repository.
 - **Remote Config.** `parse_mode`, `cloud_model`, `compare_model`, `cloud_enabled`, `cloud_confidence_threshold`, `plausibility_rules`.
-- **Firestore.** `users/{uid}/comparisons/{sha256}` and `users/{uid}/runs/{id}` with anonymous Auth; a content-addressed `cache/{sha256}` (get and create only) and write-only `runs/{uuid}`. Only structured tables and counters are stored.
+- **Firestore.** `users/{uid}/comparisons/{sha256}` and `users/{uid}/runs/{uuid}` with anonymous Auth; a content-addressed `cache/{sha256}` (get and create only) and write-only `runs/{uuid}`. Only the pairing of line ids and counters are stored; rules refuse unknown fields, speech fields, oversized values and timestamps far from server time.
 
 ## Pre-existing work
 
