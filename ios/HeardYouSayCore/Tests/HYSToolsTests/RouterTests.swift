@@ -33,7 +33,7 @@ private actor ScriptedModel: SentenceModel {
             switch s {
             case let .add(item, price, unit, qty):
                 let t = tools.compactMap { $0 as? AddLineItem }.first!
-                _ = try await t.call(arguments: .init(GeneratedContent(json: #"{"item":"\#(item)","price_words":"\#(price)","unit":"\#(unit)","qty_words":"\#(qty)"}"#)))
+                _ = try await t.call(arguments: .init(GeneratedContent(json: #"{"item":"\#(item)","price_words":"\#(price)","unit":"\#(unit)","qty_words":"\#(qty)","material":"not_said"}"#)))
             case let .unclear(item, q):
                 let t = tools.compactMap { $0 as? FlagUnclear }.first!
                 _ = try await t.call(arguments: .init(GeneratedContent(json: #"{"item":"\#(item)","question":"\#(q)"}"#)))

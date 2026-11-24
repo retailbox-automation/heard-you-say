@@ -49,29 +49,31 @@ private extension String {
 }
 
 /// `add_line_item`: one priced piece of work, with the price words copied from the sentence.
+/// The arguments are those of variant A4 of the core measurement (the default `tools_span`).
 public struct AddLineItem: Tool {
     public let name = "add_line_item"
-    public let description = "Add one priced line to the estimate when the contractor states a price for a piece of work. Copy the price words from the sentence; do not convert them to digits."
+    public let description = "Add one priced line to the estimate when the contractor states a price for a piece of work."
     let collector: SentenceCollector
 
     public init(collector: SentenceCollector) { self.collector = collector }
 
     @Generable
     public struct Arguments {
-        @Guide(description: "Short name of the work or item, e.g. 'vanity', 'floor tile', 'permit'")
+        @Guide(description: "Short name of the work or item")
         public var item: String
-        @Guide(description: "install, replace, repair, remove, or empty if not said")
-        public var scope: String?
-        @Guide(description: "The exact words of the FINAL price copied from the sentence, e.g. 'forty-two hundred' or 'eight-fifty'")
+        @Guide(description: "The exact words of the FINAL price copied from the sentence, do not convert to digits (after a correction like 'no, make it', copy only the final price)")
         public var price_words: String
         @Guide(description: "Pricing basis", .anyOf(["lump", "sq ft", "ft", "each", "hour"]))
         public var unit: String
         @Guide(description: "The exact words of the quantity copied from the sentence, empty if none")
         public var qty_words: String
+        /// Part of the measured tool schema. Not used: code decides material from explicit words only.
+        @Guide(description: "yes only if materials explicitly included; no if labor only / owner buys; not_said otherwise", .anyOf(["yes", "no", "not_said"]))
+        public var material: String
     }
 
     public func call(arguments a: Arguments) async throws -> String {
-        await collector.add(ModelSpan(kind: .line, item: a.item, scope: a.scope?.nilIfBlank, priceWords: a.price_words,
+        await collector.add(ModelSpan(kind: .line, item: a.item, scope: nil, priceWords: a.price_words,
                                       unit: RateUnit(rawValue: a.unit) ?? .lump, qtyWords: a.qty_words, question: nil))
     }
 }
@@ -79,7 +81,7 @@ public struct AddLineItem: Tool {
 /// `flag_unclear`: an item without one firm price, so the homeowner asks now.
 public struct FlagUnclear: Tool {
     public let name = "flag_unclear"
-    public let description = "Flag an item mentioned without one firm price (deferred, 'we'll figure out', a range, depends on something) so the homeowner can ask now."
+    public let description = "Flag an item that was mentioned without a firm price (deferred, 'we'll figure out', a range, depends on something) so the homeowner can ask now."
     let collector: SentenceCollector
 
     public init(collector: SentenceCollector) { self.collector = collector }
@@ -147,15 +149,15 @@ public struct SpanList {
 }
 
 public enum Prompts {
+    /// The prompt of variant A4 in the core measurement, word for word. Changing it means measuring again.
     public static let tools = """
     You turn one sentence a contractor says during a home walkthrough into estimate records by calling tools.
-    Copy words from the sentence; never compute or convert numbers.
-    - A price for a piece of work → call add_line_item once per item; price_words are the exact words of the final price.
-    - An item without one firm price (we'll figure out, depends, a range like 'three to four grand') → call flag_unclear.
-    - Something the homeowner handles or that is not included ('permit's on you', 'not included') → call tick_checklist with status owner.
+    - A firm price for a piece of work → call add_line_item once per item (two items with two prices → two calls). Copy the price words exactly; never convert them.
+    - An item without one firm price → call flag_unclear: deferred ('we'll figure out'), a range, a conditional add-on ('if the joists are bad, add a grand'), or two options with two prices.
+    - Something the homeowner must handle or that is not included → call tick_checklist with status owner.
+    - Included / no charge / 'I'll throw it in' → add_line_item with price words 'no charge'.
     - Small talk with no item → call no tool.
-    - If the contractor corrects a number ('no, make it', 'actually'), call add_line_item once with the words of the final number.
-    - Several words for one piece of work ('vanity and top', 'demo and haul-away') are one item.
+    - If the contractor corrects a number, call add_line_item ONCE with the final price words only.
     After calling tools, reply with the single word: done.
     """
 

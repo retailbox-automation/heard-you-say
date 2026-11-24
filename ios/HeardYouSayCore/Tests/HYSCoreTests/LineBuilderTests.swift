@@ -39,6 +39,19 @@ struct LineBuilderTests {
         #expect(a.question == "Baseboards: did you mean $8.50 a foot?")
     }
 
+    @Test func noChargeWordsGiveAZeroLine() throws {
+        // A4 prompt: "Included / no charge / 'I'll throw it in' → add_line_item with price words 'no charge'".
+        let l = try #require(onlyLine(build("And the towel bar, I'll throw that in.", [span("towel bar", price: "no charge")])))
+        #expect(l.price == 0)
+        #expect(l.unit == .lump)
+    }
+
+    @Test func noChargeWordsWithoutAnyFreeWordInTheSentenceAreNotAPrice() throws {
+        let o = build("Towel bar goes by the door.", [span("towel bar", price: "no charge")])
+        guard case let .ask(a) = o.first, o.count == 1 else { Issue.record("expected Ask now, got \(o)"); return }
+        #expect(a.reason == .priceNotHeard)
+    }
+
     @Test func priceWordsNotInTheSentenceAreNeverShownAsASum() throws {
         let o = build("Vanity and top, installed, forty-two hundred.", [span("vanity", price: "four thousand")])
         guard case let .ask(a) = o.first else { Issue.record("expected Ask now, got \(o)"); return }

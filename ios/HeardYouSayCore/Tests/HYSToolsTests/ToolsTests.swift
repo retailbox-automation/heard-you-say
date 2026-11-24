@@ -20,7 +20,7 @@ struct ToolsTests {
 
     @Test func addLineItemOn850AFootBecomesAskNow() async throws {
         let c = SentenceCollector(sentence: Sentence(id: "H018", text: "Base sports, 850 a foot, maybe 120 feet."))
-        let reply = try await call(AddLineItem(collector: c), #"{"item":"baseboards","price_words":"850","unit":"ft","qty_words":"120 feet"}"#)
+        let reply = try await call(AddLineItem(collector: c), #"{"item":"baseboards","price_words":"850","unit":"ft","qty_words":"120 feet","material":"not_said"}"#)
         #expect(reply == "noted")
         let o = await c.outcomes(rules: .default)
         guard case let .ask(a) = o.first, o.count == 1 else { Issue.record("got \(o)"); return }
@@ -29,23 +29,45 @@ struct ToolsTests {
 
     @Test func addLineItemGivesALineWithCodeComputedPrice() async throws {
         let c = SentenceCollector(sentence: Sentence(id: "s1", text: "Vanity and top, installed, forty-two hundred."))
-        _ = try await call(AddLineItem(collector: c), #"{"item":"vanity and top","scope":"install","price_words":"forty-two hundred","unit":"lump","qty_words":""}"#)
+        _ = try await call(AddLineItem(collector: c), #"{"item":"vanity and top","price_words":"forty-two hundred","unit":"lump","qty_words":"","material":"not_said"}"#)
         let o = await c.outcomes(rules: .default)
         guard case let .line(l) = o.first else { Issue.record("got \(o)"); return }
         #expect(l.price == 4200)
-        #expect(l.scope == "install")
+    }
+
+    @Test func materialFromTheModelIsIgnoredWithoutExplicitWords() async throws {
+        // The measured A4 tool asks the model about material; code still decides it from explicit words only.
+        let c = SentenceCollector(sentence: Sentence(id: "s1", text: "Vanity and top, installed, forty-two hundred."))
+        _ = try await call(AddLineItem(collector: c), #"{"item":"vanity and top","price_words":"forty-two hundred","unit":"lump","qty_words":"","material":"yes"}"#)
+        guard case let .line(l) = await c.outcomes(rules: .default).first else { Issue.record("no line"); return }
+        #expect(l.includesMaterial == nil)
+    }
+
+    @Test func toolsPromptIsTheMeasuredA4Prompt() {
+        // tools_span is the default because A4 won the core measurement with exactly this prompt.
+        // Changing it means measuring again (docs/core/heard-you-say, HYS1).
+        #expect(Prompts.tools == """
+        You turn one sentence a contractor says during a home walkthrough into estimate records by calling tools.
+        - A firm price for a piece of work → call add_line_item once per item (two items with two prices → two calls). Copy the price words exactly; never convert them.
+        - An item without one firm price → call flag_unclear: deferred ('we'll figure out'), a range, a conditional add-on ('if the joists are bad, add a grand'), or two options with two prices.
+        - Something the homeowner must handle or that is not included → call tick_checklist with status owner.
+        - Included / no charge / 'I'll throw it in' → add_line_item with price words 'no charge'.
+        - Small talk with no item → call no tool.
+        - If the contractor corrects a number, call add_line_item ONCE with the final price words only.
+        After calling tools, reply with the single word: done.
+        """)
     }
 
     @Test func priceWordsMissingFromTheSentenceAreSentBackToTheModel() async throws {
         let c = SentenceCollector(sentence: Sentence(id: "s1", text: "Vanity and top, installed, forty-two hundred."))
-        let reply = try await call(AddLineItem(collector: c), #"{"item":"vanity","price_words":"4200 dollars","unit":"lump","qty_words":""}"#)
+        let reply = try await call(AddLineItem(collector: c), #"{"item":"vanity","price_words":"4200 dollars","unit":"lump","qty_words":"","material":"not_said"}"#)
         #expect(reply.contains("not in the sentence"))
     }
 
     @Test func repeatedCallForTheSameItemKeepsTheLastOne() async throws {
         let c = SentenceCollector(sentence: Sentence(id: "s1", text: "Vanity is three thousand, no, make it thirty-two hundred."))
-        _ = try await call(AddLineItem(collector: c), #"{"item":"vanity","price_words":"three thousand","unit":"lump","qty_words":""}"#)
-        _ = try await call(AddLineItem(collector: c), #"{"item":"Vanity","price_words":"thirty-two hundred","unit":"lump","qty_words":""}"#)
+        _ = try await call(AddLineItem(collector: c), #"{"item":"vanity","price_words":"three thousand","unit":"lump","qty_words":"","material":"not_said"}"#)
+        _ = try await call(AddLineItem(collector: c), #"{"item":"Vanity","price_words":"thirty-two hundred","unit":"lump","qty_words":"","material":"not_said"}"#)
         let prices = await c.outcomes(rules: .default).compactMap { if case let .line(l) = $0 { l.price } else { nil } }
         #expect(prices == [3200])
     }

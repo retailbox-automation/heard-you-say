@@ -39,6 +39,8 @@ enum Guards {
     nonisolated(unsafe) static let materialIn = try! Regex(#"supply and install|materials? included|parts and labou?r|with material|material and labou?r|boxes, doors"#).ignoresCase()
     nonisolated(unsafe) static let materialOut = try! Regex(#"labou?r only|you supply|you buy|just labou?r|you'?d provide|you pick it|material'?s on you|you'?d buy"#).ignoresCase()
     nonisolated(unsafe) static let correction = try! Regex(#"\bno\b|actually|scratch that|no wait|make it|i mean"#).ignoresCase()
+    /// Price words that mean "no charge" (A4 prompt: included / no charge / "I'll throw it in" → 'no charge').
+    nonisolated(unsafe) static let zeroPriceWords = try! Regex(#"^(?:no charge|free|included|no extra(?: charge)?|nothing|on me|n/c)$"#).ignoresCase()
 
     static func material(_ text: String) -> Bool? {
         if text.contains(materialIn) { return true }
@@ -87,6 +89,16 @@ public struct LineBuilder: Sendable {
 
             // The number: only from words that really are in the sentence.
             var pw = s.priceWords.trimmingCharacters(in: .whitespacesAndNewlines)
+            if pw.contains(Guards.zeroPriceWords) {
+                // "No charge" stands for a $0 line only when the sentence itself says it is free or included.
+                guard text.contains(Guards.includedFree) else {
+                    out.append(ask(.priceNotHeard, "\(label): what was the price?"))
+                    continue
+                }
+                out.append(.line(LineItem(item: item, scope: s.scope, qty: nil, unit: .lump, price: 0,
+                                          includesMaterial: Guards.material(text), confidence: 1, sentenceId: sentence.id)))
+                continue
+            }
             var rescued = false
             if pw.isEmpty, s.kind != .excluded, amounts.count == 1, let only = amounts.first, only.measure == nil, !only.isRange,
                !text.contains(Guards.includedFree) {
