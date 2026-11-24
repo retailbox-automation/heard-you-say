@@ -1,0 +1,34 @@
+{
+  "parameters": {
+    "parse_mode": {
+      "defaultValue": { "value": "generable_span" },
+      "description": "On-device parse: generable_span (one guided-generation call, model copies price words) or tools_span (own tools add_line_item / tick_checklist / flag_unclear). Default follows the core measurement.",
+      "valueType": "STRING"
+    },
+    "cloud_model": {
+      "defaultValue": { "value": "gemini-3.5-flash-lite" },
+      "description": "Firebase AI Logic cloud model for low-confidence sentences and the pre-visit checklist.",
+      "valueType": "STRING"
+    },
+    "compare_model": {
+      "defaultValue": { "value": "gemini-3.5-flash-lite" },
+      "description": "Firebase AI Logic cloud model for the evening bid comparison and confirmation email (ONLY_IN_CLOUD).",
+      "valueType": "STRING"
+    },
+    "cloud_enabled": {
+      "defaultValue": { "value": "true" },
+      "description": "Master switch for every cloud call. Off: the walkthrough still works on the phone.",
+      "valueType": "BOOLEAN"
+    },
+    "cloud_confidence_threshold": {
+      "defaultValue": { "value": "0.6" },
+      "description": "A sentence whose lowest line confidence is below this is re-parsed in the cloud (text only, never audio).",
+      "valueType": "NUMBER"
+    },
+    "plausibility_rules": {
+      "defaultValue": { "value": "{\"ft\":{\"min\":0.5,\"max\":150},\"sq ft\":{\"min\":0.5,\"max\":150},\"each\":{\"min\":0,\"max\":20000},\"hour\":{\"min\":15,\"max\":300},\"lump\":{\"min\":0,\"max\":250000},\"items\":{}}" },
+      "description": "Price ranges per unit (and optional per item). A price outside becomes an Ask-now card instead of a line.",
+      "valueType": "JSON"
+    }
+  }
+}

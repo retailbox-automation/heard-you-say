@@ -1,0 +1,101 @@
+import Foundation
+import Testing
+@testable import HYSCore
+
+private func line(_ item: String, _ price: Double, _ unit: RateUnit = .lump, qty: Double? = nil, checked: Bool = true) -> LineItem {
+    LineItem(item: item, scope: nil, qty: qty, unit: unit, price: price, includesMaterial: nil, confidence: 1, sentenceId: "s1", checked: checked)
+}
+
+@Suite("Money — sums are computed by code, in cents")
+struct MoneyTests {
+    @Test func lumpLineTotalIsThePrice() {
+        #expect(line("vanity", 4200).totalCents == 420_000)
+    }
+
+    @Test func rateLineTotalIsPriceTimesQuantity() {
+        #expect(line("baseboard", 2.25, .ft, qty: 60).totalCents == 13_500)
+        #expect(line("tile", 12.5, .sqft, qty: 85).totalCents == 106_250)
+    }
+
+    @Test func rateWithoutQuantityHasNoTotal() {
+        #expect(line("tile", 14, .ft).totalCents == nil)
+    }
+
+    @Test func estimateTotalSkipsUnpricedLinesAndCountsThem() {
+        var e = Estimate(label: "Bid A")
+        e.lines = [line("vanity", 4200), line("tile", 14, .ft), line("baseboard", 2.25, .ft, qty: 60)]
+        #expect(e.totals == EstimateTotals(totalCents: 433_500, lineCount: 3, unpricedCount: 1))
+    }
+
+    @Test func floatingPointDoesNotLeakIntoCents() {
+        // 0.1 + 0.2 style drift must not change the sum.
+        var e = Estimate(label: "Bid A")
+        e.lines = (0..<10).map { _ in line("outlet", 0.1, .each, qty: 3) }
+        #expect(e.totals.totalCents == 300)
+    }
+
+    @Test(arguments: [(420_000, "$4,200"), (850, "$8.50"), (0, "$0"), (13_500, "$135"), (106_250, "$1,062.50")])
+    func formatsDollars(_ cents: Int, _ text: String) {
+        #expect(Money.format(cents: Int64(cents)) == text)
+    }
+}
+
+@Suite("Plausibility — an implausible rate becomes a question, not a line")
+struct PlausibilityTests {
+    let rules = PlausibilityRules.default
+
+    @Test func eightFiftyAFootHeardAs850IsFlaggedWithASuggestion() {
+        // HYS1: "eight-fifty a foot" was transcribed as "850 a foot" (×100 error).
+        let v = rules.check(price: 850, unit: .ft, qty: 120, item: "baseboard")
+        #expect(v == .implausible(suggestion: 8.5))
+    }
+
+    @Test(arguments: [(8.5, RateUnit.ft), (14, .ft), (35, .ft), (3.25, .sqft), (12.5, .sqft), (65, .hour), (125, .each), (4200, .lump), (0, .lump), (18_500, .lump)])
+    func ordinaryPricesPass(_ price: Double, _ unit: RateUnit) {
+        #expect(rules.check(price: price, unit: unit, qty: nil, item: "x") == .ok)
+    }
+
+    @Test func absurdLumpSumIsFlaggedWithoutSuggestionWhenNoneFits() {
+        #expect(rules.check(price: 9_000_000, unit: .lump, qty: nil, item: "vanity") == .implausible(suggestion: nil))
+    }
+
+    @Test func rateTimesQuantityAboveTheLumpCeilingIsFlagged() {
+        #expect(rules.check(price: 140, unit: .sqft, qty: 9000, item: "tile") == .implausible(suggestion: nil))
+    }
+
+    @Test func itemOverrideTightensTheRange() {
+        // "twenty-six hundred" heard as "12600": no safe guess for a lump sum, so ask without a suggestion.
+        var r = rules
+        r.items["permit"] = ["lump": PriceRange(min: 0, max: 5000)]
+        #expect(r.check(price: 12_600, unit: .lump, qty: nil, item: "Permit") == .implausible(suggestion: nil))
+        #expect(r.check(price: 1_260, unit: .lump, qty: nil, item: "permit") == .ok)
+    }
+
+    @Test func negativePriceIsImplausible() {
+        #expect(rules.check(price: -5, unit: .lump, qty: nil, item: "x") == .implausible(suggestion: nil))
+    }
+}
+
+@Suite("Cloud payload — only checked lines leave the phone, never sentence text or audio")
+struct CloudPayloadTests {
+    @Test func onlyCheckedLinesAreSent() {
+        var e = Estimate(label: "Bid A")
+        e.lines = [line("vanity", 4200, checked: true), line("tile", 14, .ft, checked: false)]
+        #expect(e.cloudLines().map(\.item) == ["vanity"])
+    }
+
+    @Test func serializedPayloadCarriesNoSentenceTextOrIds() throws {
+        var e = Estimate(label: "Bid A")
+        var l = line("vanity", 4200)
+        l.sentenceId = "S-0007"
+        e.lines = [l]
+        let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(e.cloudBid())) as! [String: Any]
+        let lines = json["lines"] as! [[String: Any]]
+        let allowed: Set<String> = ["id", "item", "scope", "qty", "unit", "price", "includes_material", "total_cents"]
+        #expect(Set(lines[0].keys).isSubset(of: allowed))
+        let text = String(decoding: try JSONEncoder().encode(e.cloudBid()), as: UTF8.self)
+        for banned in ["sentence", "text", "audio", "transcript", "S-0007"] {
+            #expect(!text.contains(banned), "cloud payload leaks \(banned)")
+        }
+    }
+}

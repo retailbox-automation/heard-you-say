@@ -1,0 +1,149 @@
+import Foundation
+import Testing
+@testable import HYSCore
+
+/// What a model hands over for one item: the item name and the words copied from the sentence.
+private func span(_ item: String, price: String = "", unit: RateUnit = .lump, qty: String = "", kind: SpanKind = .line, question: String? = nil) -> ModelSpan {
+    ModelSpan(kind: kind, item: item, scope: nil, priceWords: price, unit: unit, qtyWords: qty, question: question)
+}
+
+private func build(_ text: String, _ spans: [ModelSpan], id: String = "s1") -> [Outcome] {
+    LineBuilder(rules: .default).outcomes(sentence: Sentence(id: id, text: text), spans: spans)
+}
+
+private func onlyLine(_ o: [Outcome]) -> LineItem? {
+    guard o.count == 1, case let .line(l) = o[0] else { return nil }
+    return l
+}
+
+@Suite("LineBuilder — model copies words, code decides the number, type and checks")
+struct LineBuilderTests {
+    @Test func briefSentenceBecomesA4200Line() throws {
+        let l = try #require(onlyLine(build("Vanity and top, installed, forty-two hundred.", [span("vanity and top", price: "forty-two hundred")])))
+        #expect(l.item == "vanity and top")
+        #expect(l.price == 4200)
+        #expect(l.unit == .lump)
+        #expect(l.qty == nil)
+        #expect(l.includesMaterial == nil)
+        #expect(l.sentenceId == "s1")
+        #expect(l.confidence >= 0.9)
+    }
+
+    @Test func realTranscript850AFootBecomesAskNowWithSuggestion() throws {
+        // HYS1 on-device transcript H018: "Baseboards, eight-fifty a foot, maybe a hundred twenty feet."
+        let o = build("Base sports, 850 a foot, maybe 120 feet.", [span("baseboards", price: "850", unit: .ft, qty: "120 feet")])
+        #expect(o.count == 1)
+        guard case let .ask(a) = o.first else { Issue.record("expected Ask now, got \(o)"); return }
+        #expect(a.reason == .implausiblePrice)
+        #expect(a.suggestedPrice == 8.5)
+        #expect(a.question == "Baseboards: did you mean $8.50 a foot?")
+    }
+
+    @Test func priceWordsNotInTheSentenceAreNeverShownAsASum() throws {
+        let o = build("Vanity and top, installed, forty-two hundred.", [span("vanity", price: "four thousand")])
+        guard case let .ask(a) = o.first else { Issue.record("expected Ask now, got \(o)"); return }
+        #expect(a.reason == .priceNotHeard)
+        #expect(a.question == "Vanity: what was the price?")
+    }
+
+    @Test func selfCorrectionKeepsTheFinalRateAndQuantity() throws {
+        let text = "Baseboard's two-fifty a foot... no, two and a quarter a foot, and there's maybe sixty feet."
+        let l = try #require(onlyLine(build(text, [span("baseboard", price: "two and a quarter", unit: .ft, qty: "sixty feet")])))
+        #expect(l.price == 2.25)
+        #expect(l.qty == 60)
+        #expect(l.totalCents == 13_500)
+        #expect(l.confidence < 1)  // a correction lowers confidence
+    }
+
+    @Test func sentenceUnitBeatsTheModelUnit() throws {
+        // Model said lump, but the sentence says "a foot": $8.50 a foot, not $850.
+        let l = try #require(onlyLine(build("Trim is eight-fifty a foot, about forty feet.", [span("trim", price: "eight-fifty", unit: .lump, qty: "forty feet")])))
+        #expect(l.unit == .ft)
+        #expect(l.price == 8.5)
+        #expect(l.qty == 40)
+    }
+
+    @Test func rateTheSentenceDoesNotSupportLowersConfidence() throws {
+        // Model claims a per-foot rate the sentence never said: the line stays, confidence drops below the cloud threshold.
+        let l = try #require(onlyLine(build("Shower door, eight-fifty.", [span("shower door", price: "eight-fifty", unit: .ft)]).filter { if case .line = $0 { true } else { false } }))
+        #expect(l.price == 8.5)
+        #expect(l.confidence < HYSConfig.default.cloudConfidenceThreshold)
+    }
+
+    @Test func rateWithoutQuantityAddsAnAskNowForTheQuantity() {
+        let o = build("Tile is fourteen a foot, supply and install.", [span("tile", price: "fourteen", unit: .ft)])
+        #expect(o.count == 2)
+        guard case let .line(l) = o[0], case let .ask(a) = o[1] else { Issue.record("got \(o)"); return }
+        #expect(l.price == 14)
+        #expect(l.includesMaterial == true)
+        #expect(a.reason == .missingQuantity)
+        #expect(a.question == "Tile: how many feet?")
+    }
+
+    @Test func materialComesFromExplicitWordsOnly() throws {
+        let labor = try #require(onlyLine(build("Paint is twelve hundred, labor only, you buy the paint.", [span("paint", price: "twelve hundred")])))
+        #expect(labor.includesMaterial == false)
+        let unsaid = try #require(onlyLine(build("Thirty-one hundred for the shower pan, all in.", [span("shower pan", price: "thirty-one hundred")])))
+        #expect(unsaid.includesMaterial == nil)
+    }
+
+    @Test func notIncludedBecomesAnExcludedItemEvenIfTheModelCalledItALine() {
+        let o = build("Gas line work, we sub that out, it's not in this price.", [span("gas line", kind: .line)])
+        #expect(o == [.excluded(item: "gas line", sentenceId: "s1")])
+    }
+
+    @Test func spokenRangeBecomesAskNowWithBothEnds() {
+        let o = build("Plus or minus, like, five to six thousand for the deck.", [span("deck", price: "six thousand")])
+        guard case let .ask(a) = o.first, o.count == 1 else { Issue.record("got \(o)"); return }
+        #expect(a.reason == .unclearPrice)
+        #expect(a.question == "Deck: $5,000 to $6,000 — which is it?")
+    }
+
+    @Test func deferredPriceUsesTheModelQuestion() {
+        let o = build("Tile we'll figure out once you pick it.", [span("tile", kind: .unclear, question: "Is tile material included, and what's the labor price?")])
+        guard case let .ask(a) = o.first else { Issue.record("got \(o)"); return }
+        #expect(a.reason == .unclearPrice)
+        #expect(a.question == "Is tile material included, and what's the labor price?")
+    }
+
+    @Test func includedAtNoChargeIsAZeroLine() throws {
+        let l = try #require(onlyLine(build("The caulking is included, no charge.", [span("caulking")])))
+        #expect(l.price == 0)
+        #expect(l.totalCents == 0)
+    }
+
+    @Test func twoItemsTwoPrices() {
+        let o = build("Windows are, uh, sixteen hundred, and the exterior trim, call it five-fifty.", [span("windows", price: "sixteen hundred"), span("exterior trim", price: "five-fifty")])
+        let prices = o.compactMap { if case let .line(l) = $0 { l.price } else { nil } }
+        #expect(prices == [1600, 550])
+    }
+
+    @Test func smallTalkGivesNothing() {
+        #expect(build("Nice house, how long have you been here?", []).isEmpty)
+    }
+
+    @Test func itemTheSentenceNeverMentionsLowersConfidence() throws {
+        let l = try #require(onlyLine(build("Thirty-one hundred for the shower pan, all in.", [span("bathtub", price: "thirty-one hundred")])))
+        #expect(l.confidence < HYSConfig.default.cloudConfidenceThreshold)
+    }
+
+    @Test func holdoutGoldSpansRebuildTheGoldPrices() throws {
+        // Feeding gold item names with the gold price words (taken from the sentence by the normalizer)
+        // must give back every gold price on the independent HYS1 holdout: the code path is lossless.
+        var n = 0, ok = 0
+        let b = LineBuilder(rules: .default)
+        for r in try Fixtures.jsonl("hys1/holdout.jsonl") {
+            let text = r["text"] as! String
+            let amounts = SpokenNumber.amounts(in: text)
+            for g in r["gold"] as! [[String: Any]] where g["type"] as? String == "line" {
+                guard let p = g["price"] as? Double, p > 0, let a = amounts.first(where: { $0.value == p }) else { continue }
+                let unit = RateUnit(rawValue: g["unit"] as? String ?? "lump") ?? .lump
+                n += 1
+                let o = b.outcomes(sentence: Sentence(id: r["id"] as! String, text: text), spans: [ModelSpan(kind: .line, item: g["item"] as! String, scope: nil, priceWords: String(text[a.range]), unit: unit, qtyWords: "", question: nil)])
+                if o.contains(where: { if case let .line(l) = $0 { l.price == p } else { false } }) { ok += 1 }
+            }
+        }
+        #expect(n == 129)
+        #expect(ok == n, "lossless code path expected, got \(ok)/\(n)")
+    }
+}
