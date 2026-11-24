@@ -39,6 +39,47 @@ struct LineBuilderTests {
         #expect(a.question == "Baseboards: did you mean $8.50 a foot?")
     }
 
+    // "Unclear" belongs to the item whose words carry it, not to the whole sentence.
+
+    @Test func anUnclearItemDoesNotTurnItsFirmNeighbourIntoAQuestion() throws {
+        let o = build("Vanity's twelve hundred, and the tile depends on what you pick.",
+                      [span("vanity", price: "twelve hundred"), span("tile", kind: .unclear, question: "Tile: which tile is priced?")])
+        #expect(o.count == 2)
+        guard case let .line(l) = o.first else { Issue.record("vanity should stay a line, got \(o)"); return }
+        #expect(l.price == 1200)
+        guard case let .ask(a) = o.last else { Issue.record("tile should be a question, got \(o)"); return }
+        #expect(a.item == "tile")
+    }
+
+    @Test func aConditionalAddOnIsAQuestionAndTheNextItemStaysALine() throws {
+        let o = build("If the subfloor's bad, add eight hundred, and the tile's eighteen hundred.",
+                      [span("subfloor", price: "eight hundred"), span("tile", price: "eighteen hundred")])
+        guard o.count == 2, case let .ask(a) = o[0], case let .line(l) = o[1] else { Issue.record("got \(o)"); return }
+        #expect(a.item == "subfloor")
+        #expect(l.price == 1800)
+    }
+
+    @Test func twoOptionsWithAQuestionMarkStayQuestionsForBothItems() throws {
+        let o = build("Tank's sixteen hundred, or tankless twenty-eight hundred?",
+                      [span("tank water heater", price: "sixteen hundred"), span("tankless water heater", price: "twenty-eight hundred")])
+        #expect(o.count == 2)
+        #expect(o.allSatisfy { if case .ask = $0 { true } else { false } })
+    }
+
+    @Test func aTrailingConditionWithoutItsOwnItemStillCoversEveryItem() throws {
+        let o = build("Vanity's twelve hundred, tile's eighteen hundred, if you go with the cheaper stuff.",
+                      [span("vanity", price: "twelve hundred"), span("tile", price: "eighteen hundred")])
+        #expect(o.count == 2)
+        #expect(o.allSatisfy { if case .ask = $0 { true } else { false } })
+    }
+
+    @Test func anItemThatCannotBeLocatedKeepsTheWholeSentenceCheck() throws {
+        let o = build("Twelve hundred for that, and the other depends.",
+                      [span("vanity", price: "twelve hundred"), span("tile", kind: .unclear)])
+        #expect(o.count == 2)
+        guard case .ask = o.last else { Issue.record("got \(o)"); return }
+    }
+
     @Test func noChargeWordsGiveAZeroLine() throws {
         // A4 prompt: "Included / no charge / 'I'll throw it in' → add_line_item with price words 'no charge'".
         let l = try #require(onlyLine(build("And the towel bar, I'll throw that in.", [span("towel bar", price: "no charge")])))

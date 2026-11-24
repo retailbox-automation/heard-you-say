@@ -35,6 +35,9 @@ enum Guards {
     nonisolated(unsafe) static let excluded = try! Regex(#"on you\b|yourself|isn'?t included|not included|you'?d handle|we don'?t do|you'?d need|that'?s not us|you'?d want a|not in (?:this|the|my) (?:price|number|bid)|we sub (?:that|it) out"#).ignoresCase()
     nonisolated(unsafe) static let unclear = try! Regex(#"figure (?:it )?out|depends|not sure|we'?ll see|check with|price (?:that |it )?out|get back|could be|could run|if not|between .* and|i'?ll know|when it'?s open|depending|we'?d talk|or so|maybe more|could add|might (?:add|need|run|be)|\bif (?:the|it|its|it'?s|we|there|you|they)\b|\boptions?\b|\beither\b|more like|\bor\b[^.?!]*\?"#).ignoresCase()
     nonisolated(unsafe) static let hedged = try! Regex(#"between|could|depends|\bif |anywhere|or so"#).ignoresCase()
+    /// Options and alternatives ("X or Y?", "either", "options", "more like") tie the items of a sentence
+    /// together, so they always make every item of the sentence a question.
+    nonisolated(unsafe) static let options = try! Regex(#"\boptions?\b|\beither\b|more like|\bor\b[^.?!]*\?"#).ignoresCase()
     nonisolated(unsafe) static let includedFree = try! Regex(#"\bincluded\b|on me\b|no charge|throw (?:it|that|those|them) in|throw(?:ing)? in\b|that'?s nothing|\bfree\b"#).ignoresCase()
     nonisolated(unsafe) static let materialIn = try! Regex(#"supply and install|materials? included|parts and labou?r|with material|material and labou?r|boxes, doors"#).ignoresCase()
     nonisolated(unsafe) static let materialOut = try! Regex(#"labou?r only|you supply|you buy|just labou?r|you'?d provide|you pick it|material'?s on you|you'?d buy"#).ignoresCase()
@@ -67,6 +70,7 @@ public struct LineBuilder: Sendable {
         let text = sentence.text
         let amounts = SpokenNumber.amounts(in: text)
         let flat = norm(text)
+        let clauses = Clauses(text: text, items: spans.map(\.item))
         var out: [Outcome] = []
 
         for s in spans {
@@ -82,7 +86,9 @@ public struct LineBuilder: Sendable {
                 out.append(.excluded(item: item, sentenceId: sentence.id))
                 continue
             }
-            if text.contains(Guards.unclear), amounts.count != 1 || text.contains(Guards.hedged) {
+            // Unclear words count for this item only: its own clauses plus clauses that belong to no item.
+            let scope = spans.count > 1 && !text.contains(Guards.options) ? clauses.region(item: item, priceWords: s.priceWords) : text
+            if scope.contains(Guards.unclear), SpokenNumber.amounts(in: scope).count != 1 || scope.contains(Guards.hedged) {
                 out.append(ask(.unclearPrice, s.question ?? "\(label): firm price?"))
                 continue
             }
@@ -215,6 +221,50 @@ extension RateUnit {
         case .hour: "how many hours?"
         case .each, .lump: "how many?"
         }
+    }
+}
+
+/// The sentence cut at punctuation (not inside "4,200") and at "but", so that words like "depends" or
+/// "if the joists are bad" can be tied to the item they are said about.
+struct Clauses {
+    let parts: [String]
+    /// For each clause: does it hold an amount, and which items does it mention.
+    let hasAmount: [Bool]
+    let mentions: [[String]]
+
+    init(text: String, items: [String]) {
+        var parts: [String] = []
+        var cur = ""
+        let chars = Array(text)
+        for (i, c) in chars.enumerated() {
+            let betweenDigits = i > 0 && i + 1 < chars.count && chars[i - 1].isNumber && chars[i + 1].isNumber
+            if ",;:.!?".contains(c), !betweenDigits {
+                cur.append(c)
+                parts.append(cur)
+                cur = ""
+            } else {
+                cur.append(c)
+            }
+        }
+        parts.append(cur)
+        parts = parts.flatMap { $0.split(separator: try! Regex(#"(?i)\bbut\b"#)).map(String.init) }
+            .filter { !norm($0).isEmpty }
+        self.parts = parts
+        hasAmount = parts.map { !SpokenNumber.amounts(in: $0).isEmpty }
+        mentions = parts.map { p in items.filter { mentioned($0, in: norm(p)) } }
+    }
+
+    /// Text of the clauses that belong to this item: from the first clause naming it or holding its price
+    /// words to the last one, plus clauses that hold no amount and name no item. When the item cannot be
+    /// found, the whole sentence.
+    func region(item: String, priceWords: String) -> String {
+        let pw = norm(priceWords)
+        let own = parts.indices.filter { i in
+            mentions[i].contains(item) || (!pw.isEmpty && wordContains(norm(parts[i]), pw))
+        }
+        guard let lo = own.min(), let hi = own.max() else { return parts.joined() }
+        return parts.indices.filter { ($0 >= lo && $0 <= hi) || (!hasAmount[$0] && mentions[$0].isEmpty) }
+            .map { parts[$0] }.joined()
     }
 }
 
