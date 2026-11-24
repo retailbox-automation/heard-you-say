@@ -195,3 +195,14 @@ func mentioned(_ item: String, in flatSentence: String) -> Bool {
     let words = Set(flatSentence.split(separator: " ").map { String($0.prefix(4)) })
     return norm(item).split(separator: " ").contains { $0.count >= 3 && words.contains(String($0.prefix(4))) }
 }
+
+/// Text matching shared with the tools layer: does the sentence really contain these words?
+public enum TextMatch {
+    public static func flat(_ s: String) -> String { norm(s) }
+
+    /// True when `words` (after lowercasing and dropping punctuation) occur in `sentence`.
+    public static func sentence(_ sentence: String, contains words: String) -> Bool {
+        let w = norm(words)
+        return !w.isEmpty && norm(sentence).contains(w)
+    }
+}
