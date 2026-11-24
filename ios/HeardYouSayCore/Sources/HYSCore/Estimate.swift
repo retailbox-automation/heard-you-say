@@ -64,6 +64,10 @@ public struct AskNow: Codable, Sendable, Equatable, Identifiable {
         case missingQuantity = "missing_quantity"
         case materialUnknown = "material_unknown"
         case notCovered = "not_covered"
+        /// A price was heard but no item took it ("$8,500: what is it for?").
+        case priceWithoutItem = "price_without_item"
+        /// The cloud check read this sentence differently from the phone.
+        case cloudDisagrees = "cloud_disagrees"
     }
 
     public var id: String

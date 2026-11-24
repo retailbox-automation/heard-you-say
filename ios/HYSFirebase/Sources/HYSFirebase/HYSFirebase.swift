@@ -19,8 +19,8 @@ func inferenceSource(modelVersion: String?, fallbackCloudModel: String) -> Infer
 /// A `SentenceModel` that goes through Firebase AI Logic.
 /// - `hybrid`: `HybridModel(primary: Apple Foundation Models on the device, secondary: Gemini in the cloud)`;
 ///   the cloud answers only when the on-device model is unavailable.
-/// - `onDeviceOnly`: Apple Foundation Models through AI Logic, never the cloud (a "nothing leaves the phone" mode).
-/// - `cloudOnly`: Gemini through AI Logic (used by the router for a weak device answer).
+/// - `onDeviceOnly`: Apple Foundation Models through AI Logic, never the cloud.
+/// - `cloudOnly`: Gemini through AI Logic (the router's cloud check, only while sentence text may leave).
 public struct FirebaseSentenceModel: SentenceModel {
     public enum Kind: Sendable { case hybrid, onDeviceOnly, cloudOnly }
 
@@ -106,20 +106,19 @@ public func fetchConfig() async -> (config: HYSConfig, problems: [String]) {
     return (c, problems)
 }
 
-/// The sentence router wired to Firebase AI Logic. First pass: the HybridModel (device first, cloud if the
-/// device model is unavailable) only while the cloud is switched on and allowed; otherwise AI Logic with the
-/// on-device model only, so neither the kill switch nor consent can be bypassed. Second pass for a weak
-/// device answer: cloud-only, under the same conditions (checked again by `SentenceParser`).
-public func makeSentenceParser(config: HYSConfig, cloudAllowed: @escaping @Sendable () -> Bool) -> SentenceParser {
+/// The sentence router wired to Firebase AI Logic (see `SentenceParser.wired`). Sentence text may reach Gemini
+/// only while the cloud is switched on in Remote Config, the homeowner's "Check prices in the cloud" switch is
+/// on (`checkPricesInCloud`, default `HYSConfig.cloudCheckEveryPrice`) and `cloudAllowed` (network) says yes:
+/// then the first pass is the HybridModel (device first) and the cloud pass is Gemini only. Otherwise every
+/// pass is AI Logic with the on-device model only.
+public func makeSentenceParser(config: HYSConfig, checkPricesInCloud: @escaping @Sendable () -> Bool,
+                               cloudAllowed: @escaping @Sendable () -> Bool) -> SentenceParser {
     let ai = FirebaseAI.firebaseAI(backend: .googleAI())
-    let enabled = config.cloudEnabled
-    let device = ConsentAwareModel(
-        withCloud: FirebaseSentenceModel(ai: ai, kind: .hybrid, cloudModel: config.cloudModel),
-        localOnly: FirebaseSentenceModel(ai: ai, kind: .onDeviceOnly, cloudModel: config.cloudModel),
-        cloudAllowed: { enabled && cloudAllowed() })
-    return SentenceParser(
+    return SentenceParser.wired(
         config: config,
-        device: device,
+        hybrid: FirebaseSentenceModel(ai: ai, kind: .hybrid, cloudModel: config.cloudModel),
+        localOnly: FirebaseSentenceModel(ai: ai, kind: .onDeviceOnly, cloudModel: config.cloudModel),
         cloud: FirebaseSentenceModel(ai: ai, kind: .cloudOnly, cloudModel: config.cloudModel),
+        checkPricesInCloud: checkPricesInCloud,
         cloudAllowed: cloudAllowed)
 }

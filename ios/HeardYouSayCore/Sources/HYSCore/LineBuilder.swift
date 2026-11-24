@@ -204,7 +204,8 @@ public struct LineBuilder: Sendable {
 }
 
 extension RateUnit {
-    var phrase: String {
+    /// " a foot", " each", … ("" for a lump sum), for questions on the phone.
+    public var phrase: String {
         switch self {
         case .lump: ""
         case .ft: " a foot"
@@ -298,6 +299,12 @@ public enum TextMatch {
 
     /// The contractor corrected a number ("no, make it", "actually", "scratch that").
     public static func hasCorrection(_ sentence: String) -> Bool { sentence.contains(Guards.correction) }
+
+    /// Two item names for the same work: some word of one shares its first four letters with a word of the
+    /// other ("vanity and top" ~ "vanity", "baseboards" ~ "baseboard").
+    public static func sameItem(_ a: String, _ b: String) -> Bool {
+        mentioned(a, in: norm(b)) || mentioned(b, in: norm(a))
+    }
 
     /// True when `words` (after lowercasing and dropping punctuation) occur in `sentence`.
     public static func sentence(_ sentence: String, contains words: String) -> Bool {

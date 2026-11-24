@@ -6,6 +6,7 @@ import HYSCore
 
 /// A stand-in for a language model: it "decides" which tool calls to make for a sentence and makes
 /// them on the real tool objects it is given, or returns spans in guided-generation mode.
+/// Every prompt it receives is recorded, so a test can count what text reached which model.
 private actor ScriptedModel: SentenceModel {
     enum Step {
         case add(item: String, price: String, unit: String = "lump", qty: String = "")
@@ -16,20 +17,21 @@ private actor ScriptedModel: SentenceModel {
 
     let source: InferenceSource
     let steps: [Step]
+    /// Per-sentence scripts; a sentence without one uses `steps`.
+    let script: [String: [Step]]
     private(set) var prompts: [String] = []
     private(set) var calls: [String] = []
 
-    init(_ source: InferenceSource, _ steps: [Step]) {
+    init(_ source: InferenceSource, _ steps: [Step], script: [String: [Step]] = [:]) {
         self.source = source
         self.steps = steps
+        self.script = script
     }
-
-    nonisolated var name: String { source.label }
 
     func respond(to prompt: String, instructions: String, tools: [any Tool]) async throws -> InferenceSource {
         prompts.append(prompt)
         calls.append("tools")
-        for s in steps {
+        for s in script[prompt] ?? steps {
             switch s {
             case let .add(item, price, unit, qty):
                 let t = tools.compactMap { $0 as? AddLineItem }.first!
@@ -51,7 +53,7 @@ private actor ScriptedModel: SentenceModel {
         prompts.append(prompt)
         calls.append("spans")
         var out: [ModelSpan] = []
-        for s in steps {
+        for s in script[prompt] ?? steps {
             switch s {
             case let .add(item, price, unit, qty):
                 out.append(ModelSpan(kind: .line, item: item, scope: nil, priceWords: price, unit: RateUnit(rawValue: unit)!, qtyWords: qty, question: nil))
@@ -69,150 +71,284 @@ private actor ScriptedModel: SentenceModel {
 
 private let vanity = Sentence(id: "s1", text: "Vanity and top, installed, forty-two hundred.")
 private let shower = Sentence(id: "s2", text: "Shower door, eight-fifty.")
+private let furnace = Sentence(id: "s5", text: "Furnace is eighty-five hundred, the thermostat, um, one-ninety.")
+private let tileLater = Sentence(id: "s8", text: "Tile we'll figure out once you pick it.")
+private let baseboard850 = Sentence(id: "s9", text: "Base sports, 850 a foot, maybe 120 feet.")
 
-private func parser(_ mode: ParseMode, device: ScriptedModel, cloud: ScriptedModel?, cloudEnabled: Bool = true, allowed: Bool = true) -> SentenceParser {
+private func parser(_ mode: ParseMode = .toolsSpan, device: ScriptedModel, cloud: ScriptedModel?, checkPrices: Bool,
+                    cloudEnabled: Bool = true, allowed: Bool = true) -> SentenceParser {
     var cfg = HYSConfig.default
     cfg.parseMode = mode
     cfg.cloudEnabled = cloudEnabled
-    return SentenceParser(config: cfg, device: device, cloud: cloud, cloudAllowed: { allowed })
+    return SentenceParser(config: cfg, device: device, cloud: cloud, checkPricesInCloud: { checkPrices }, cloudAllowed: { allowed })
 }
 
-@Suite("SentenceParser — device first, cloud only for a low-confidence sentence")
-struct RouterTests {
+private func asks(_ r: SentenceResult) -> [AskNow] {
+    r.outcomes.compactMap { if case let .ask(a) = $0 { a } else { nil } }
+}
+
+@Suite("SentenceParser — switch off (default): sentence text never leaves, questionable sentences get a '?'")
+struct RouterSwitchOffTests {
     @Test(arguments: [ParseMode.toolsSpan, .generableSpan])
-    func confidentSentenceStaysOnDevice(_ mode: ParseMode) async {
+    func confidentSentenceStaysOnDeviceWithoutAQuestionMark(_ mode: ParseMode) async {
         let device = ScriptedModel(.device, [.add(item: "vanity and top", price: "forty-two hundred")])
         let cloud = ScriptedModel(.cloud("gemini-3.5-flash-lite"), [])
-        let r = await parser(mode, device: device, cloud: cloud).parse(vanity)
+        let r = await parser(mode, device: device, cloud: cloud, checkPrices: false).parse(vanity)
         #expect(r.source == .device)
-        #expect(!r.escalated)
         #expect(r.lines.map(\.price) == [4200])
+        #expect(!r.needsCheck)
+        #expect(!r.cloudChecked)
         #expect(await cloud.prompts.isEmpty)
     }
 
-    @Test(arguments: [ParseMode.toolsSpan, .generableSpan])
-    func lowConfidenceSentenceGoesToTheCloudAsTextOnly(_ mode: ParseMode) async {
-        // Device claims a per-foot rate the sentence never said (confidence 0.55); the cloud reads it as $850.
-        let device = ScriptedModel(.device, [.add(item: "shower door", price: "eight-fifty", unit: "ft")])
-        let cloud = ScriptedModel(.cloud("gemini-3.5-flash-lite"), [.add(item: "shower door", price: "eight-fifty")])
-        let r = await parser(mode, device: device, cloud: cloud).parse(shower)
-        #expect(r.escalated)
-        #expect(r.source == .cloud("gemini-3.5-flash-lite"))
-        #expect(r.lines.map(\.price) == [850])
-        #expect(await cloud.prompts == [shower.text])
-    }
-
-    @Test func cloudSwitchedOffKeepsTheDeviceAnswer() async {
+    @Test func lowConfidenceKeepsTheLineWithAQuestionMark() async {
+        // Device claims a per-foot rate the sentence never said (confidence 0.55).
         let device = ScriptedModel(.device, [.add(item: "shower door", price: "eight-fifty", unit: "ft")])
         let cloud = ScriptedModel(.cloud("m"), [.add(item: "shower door", price: "eight-fifty")])
-        let r = await parser(.toolsSpan, device: device, cloud: cloud, cloudEnabled: false).parse(shower)
+        let r = await parser(device: device, cloud: cloud, checkPrices: false).parse(shower)
         #expect(r.source == .device)
-        #expect(!r.escalated)
+        #expect(r.lines.map(\.price) == [8.5])
+        #expect(r.needsCheck)
+        #expect(r.checkReasons == [.lowConfidence])
+        #expect(!r.textSent)
         #expect(await cloud.prompts.isEmpty)
     }
 
-    @Test func noConsentOrNoNetworkKeepsTheDeviceAnswer() async {
-        let device = ScriptedModel(.device, [.add(item: "shower door", price: "eight-fifty", unit: "ft")])
-        let cloud = ScriptedModel(.cloud("m"), [.add(item: "shower door", price: "eight-fifty")])
-        let r = await parser(.toolsSpan, device: device, cloud: cloud, allowed: false).parse(shower)
-        #expect(r.source == .device)
+    @Test func aSpokenPriceNoLineAccountsForBecomesAQuestionOnThePhone() async {
+        // Batch X051: the device kept the thermostat and dropped the furnace.
+        let device = ScriptedModel(.device, [.add(item: "thermostat", price: "one-ninety")])
+        let cloud = ScriptedModel(.cloud("m"), [])
+        let r = await parser(device: device, cloud: cloud, checkPrices: false).parse(furnace)
+        #expect(r.lines.map(\.price) == [190])
+        #expect(asks(r).map(\.reason) == [.priceWithoutItem])
+        #expect(asks(r).first?.suggestedPrice == 8500)
+        #expect(asks(r).first?.question == "$8,500: what is it for?")
+        #expect(r.checkReasons == [.spokenPriceWithoutLine])
+        #expect(r.needsCheck)
         #expect(await cloud.prompts.isEmpty)
     }
 
-    @Test func deviceFailureFallsBackToTheCloud() async {
+    @Test func deviceSilentOnAPricedSentenceAsksAboutTheHeardPrice() async {
+        let device = ScriptedModel(.device, [])
+        let r = await parser(device: device, cloud: nil, checkPrices: false).parse(vanity)
+        #expect(r.lines.isEmpty)
+        #expect(asks(r).map(\.suggestedPrice) == [4200])
+        #expect(r.needsCheck)
+    }
+
+    @Test func deviceFailureReportsTheErrorAndOnlyAsksAboutWhatWasHeard() async {
         let device = ScriptedModel(.device, [.fail("modelNotReady")])
         let cloud = ScriptedModel(.cloud("m"), [.add(item: "vanity and top", price: "forty-two hundred")])
-        let r = await parser(.generableSpan, device: device, cloud: cloud).parse(vanity)
-        #expect(r.source == .cloud("m"))
-        #expect(r.lines.map(\.price) == [4200])
+        let r = await parser(device: device, cloud: cloud, checkPrices: false).parse(vanity)
+        #expect(r.lines.isEmpty)
         #expect(r.deviceError == "modelNotReady")
+        #expect(r.checkReasons.contains(.deviceFailed))
+        #expect(asks(r).map(\.reason) == [.priceWithoutItem])
+        #expect(r.source == .device)
+        #expect(await cloud.prompts.isEmpty)
     }
 
-    @Test func deviceFailureWithoutCloudReportsTheErrorAndInventsNothing() async {
-        let device = ScriptedModel(.device, [.fail("modelNotReady")])
-        let r = await parser(.toolsSpan, device: device, cloud: nil).parse(vanity)
-        #expect(r.outcomes.isEmpty)
-        #expect(r.deviceError == "modelNotReady")
-        #expect(r.source == .device)
+    @Test func unclearAndImplausibleAnswersAreMarked() async {
+        let unclear = await parser(device: ScriptedModel(.device, [.unclear(item: "tile", question: "Tile: firm price?")]), cloud: nil, checkPrices: false).parse(tileLater)
+        #expect(unclear.checkReasons == [.unclear])
+        let implausible = await parser(device: ScriptedModel(.device, [.add(item: "baseboards", price: "850", unit: "ft", qty: "120 feet")]), cloud: nil, checkPrices: false).parse(baseboard850)
+        #expect(implausible.checkReasons == [.implausible])
+        #expect(implausible.lines.isEmpty)
+    }
+
+    @Test func quantitiesAndCorrectedPricesDoNotCountAsMissing() async {
+        let a = Sentence(id: "s6", text: "Baseboard's two and a quarter a foot, and there's maybe sixty feet.")
+        let b = Sentence(id: "s7", text: "Baseboard's two-fifty a foot... no, two and a quarter a foot, and there's maybe sixty feet.")
+        for s in [a, b] {
+            let device = ScriptedModel(.device, [.add(item: "baseboard", price: "two and a quarter", unit: "ft", qty: "sixty feet")])
+            let r = await parser(.generableSpan, device: device, cloud: nil, checkPrices: false).parse(s)
+            #expect(!r.checkReasons.contains(.spokenPriceWithoutLine), "\(s.id)")
+            #expect(asks(r).isEmpty, "\(s.id)")
+        }
     }
 
     @Test func checklistTicksFromTheDeviceAreKept() async {
         let device = ScriptedModel(.device, [.owner(item: "permit")])
-        let r = await parser(.toolsSpan, device: device, cloud: nil).parse(Sentence(id: "s3", text: "Permit's on you."), checklist: .bathroomFallback)
+        let r = await parser(device: device, cloud: nil, checkPrices: false).parse(Sentence(id: "s3", text: "Permit's on you."), checklist: .bathroomFallback)
         #expect(r.outcomes == [.excluded(item: "permit", sentenceId: "s3")])
         #expect(r.checklist?.item("permit")?.owner == true)
     }
 
-    @Test func smallTalkIsNotEscalated() async {
-        let device = ScriptedModel(.device, [])
-        let cloud = ScriptedModel(.cloud("m"), [])
-        let r = await parser(.toolsSpan, device: device, cloud: cloud).parse(Sentence(id: "s4", text: "Nice house, how long have you been here?"))
-        #expect(r.outcomes.isEmpty)
-        #expect(!r.escalated)
+    @Test func noSentenceTextReachesAnyCloudModelWhileTheSwitchIsOff() async {
+        // Wired exactly as the app wires it (SentenceParser.wired): the hybrid model and the cloud model are
+        // fakes that count every prompt. Every reason for a "?" is exercised; none may send text.
+        let sentences = [vanity, shower, furnace, tileLater, baseboard850, Sentence(id: "s10", text: "Fence is thirty-five a foot."),
+                         Sentence(id: "s11", text: "Asbestos tile under there, abatement's twenty-two hundred.")]
+        let local = ScriptedModel(.device, [], script: [
+            vanity.text: [.add(item: "vanity and top", price: "forty-two hundred")],
+            shower.text: [.add(item: "shower door", price: "eight-fifty", unit: "ft")],
+            furnace.text: [.add(item: "thermostat", price: "one-ninety")],
+            tileLater.text: [.unclear(item: "tile", question: "Tile: firm price?")],
+            baseboard850.text: [.add(item: "baseboards", price: "850", unit: "ft", qty: "120 feet")],
+            "Fence is thirty-five a foot.": [.add(item: "fence", price: "thirty-six", unit: "ft")],
+            "Asbestos tile under there, abatement's twenty-two hundred.": [.fail("May contain unsafe content")],
+        ])
+        let hybrid = ScriptedModel(.cloud("hybrid"), [.add(item: "x", price: "forty-two hundred")])
+        let cloud = ScriptedModel(.cloud("m"), [.add(item: "x", price: "forty-two hundred")])
+        let p = SentenceParser.wired(config: .default, hybrid: hybrid, localOnly: local, cloud: cloud,
+                                     checkPricesInCloud: { false }, cloudAllowed: { true })
+        var marked = 0, sent = 0
+        for s in sentences {
+            let r = await p.parse(s)
+            if r.needsCheck { marked += 1 }
+            if r.textSent { sent += 1 }
+        }
+        #expect(sent == 0)
+        #expect(await hybrid.prompts.isEmpty)
         #expect(await cloud.prompts.isEmpty)
+        #expect(await local.prompts.count == sentences.count)
+        #expect(marked == sentences.count - 1)  // all but the confident vanity line
+    }
+}
+
+@Suite("SentenceParser — switch on: every sentence with a number is checked in the cloud")
+struct RouterSwitchOnTests {
+    @Test func aConfidentSentenceIsCheckedAndAgreementKeepsTheDeviceLine() async {
+        let device = ScriptedModel(.device, [.add(item: "vanity and top", price: "forty-two hundred")])
+        let cloud = ScriptedModel(.cloud("gemini-3.5-flash-lite"), [.add(item: "vanity", price: "forty-two hundred")])
+        let r = await parser(device: device, cloud: cloud, checkPrices: true).parse(vanity)
+        #expect(await cloud.prompts == [vanity.text])
+        #expect(r.textSent)
+        #expect(r.source == .device)
+        #expect(r.cloudChecked)
+        #expect(!r.needsCheck)
+        #expect(r.lines.map(\.item) == ["vanity and top"])
     }
 
-    @Test func deviceSilentOnAPricedSentenceGoesToTheCloud() async {
-        let device = ScriptedModel(.device, [])
-        let cloud = ScriptedModel(.cloud("m"), [.add(item: "vanity and top", price: "forty-two hundred")])
-        let r = await parser(.generableSpan, device: device, cloud: cloud).parse(vanity)
-        #expect(r.escalated)
-        #expect(r.lines.map(\.price) == [4200])
+    @Test func aDisagreementBecomesAskNowInsteadOfALine() async {
+        let s = Sentence(id: "s12", text: "Vanity's forty-two hundred, top is four-fifty.")
+        let device = ScriptedModel(.device, [.add(item: "vanity", price: "forty-two hundred"), .add(item: "top", price: "four-fifty")])
+        let cloud = ScriptedModel(.cloud("m"), [.add(item: "vanity", price: "four-fifty"), .add(item: "top", price: "forty-two hundred")])
+        let r = await parser(device: device, cloud: cloud, checkPrices: true).parse(s)
+        #expect(r.lines.isEmpty)
+        #expect(asks(r).map(\.reason) == [.cloudDisagrees, .cloudDisagrees])
+        #expect(asks(r).map(\.question) == ["Vanity: $4,200 or $450?", "Top: $450 or $4,200?"])
+        #expect(r.cloudChecked)
     }
 
-    @Test func wrongWordsFromTheDeviceGoToTheCloud() async {
-        let device = ScriptedModel(.device, [.add(item: "vanity", price: "four thousand")])
-        let cloud = ScriptedModel(.cloud("m"), [.add(item: "vanity and top", price: "forty-two hundred")])
-        let r = await parser(.toolsSpan, device: device, cloud: cloud).parse(vanity)
-        #expect(r.escalated)
-        #expect(r.lines.map(\.price) == [4200])
+    @Test func aLineTheCloudDoesNotConfirmIsQuestioned() async {
+        let device = ScriptedModel(.device, [.add(item: "vanity and top", price: "forty-two hundred")])
+        let cloud = ScriptedModel(.cloud("m"), [.owner(item: "vanity")])
+        let r = await parser(device: device, cloud: cloud, checkPrices: true).parse(vanity)
+        #expect(r.lines.isEmpty)
+        #expect(asks(r).map(\.question) == ["Vanity and top: $4,200 — is that right?"])
     }
 
-    @Test func cloudReParseUsesOneGuidedGenerationCallEvenInToolsMode() async {
-        // Core measurement: tools cost two cloud requests per sentence (tool turn + final answer), a JSON schema one.
+    @Test(arguments: [ParseMode.toolsSpan, .generableSpan])
+    func aWeakDeviceAnswerIsReplacedByABetterCloudAnswer(_ mode: ParseMode) async {
         let device = ScriptedModel(.device, [.add(item: "shower door", price: "eight-fifty", unit: "ft")])
-        let cloud = ScriptedModel(.cloud("m"), [.add(item: "shower door", price: "eight-fifty")])
-        let r = await parser(.toolsSpan, device: device, cloud: cloud).parse(shower)
+        let cloud = ScriptedModel(.cloud("gemini-3.5-flash-lite"), [.add(item: "shower door", price: "eight-fifty")])
+        let r = await parser(mode, device: device, cloud: cloud, checkPrices: true).parse(shower)
         #expect(r.escalated)
-        #expect(await device.calls == ["tools"])
-        #expect(await cloud.calls == ["spans"])
+        #expect(r.source == .cloud("gemini-3.5-flash-lite"))
+        #expect(r.lines.map(\.price) == [850])
+        #expect(!r.needsCheck)
+        #expect(await cloud.prompts == [shower.text])
     }
 
-    @Test func aSpokenPriceNoLineAccountsForGoesToTheCloud() async {
-        // Batch X051: the device kept the thermostat and dropped the furnace.
-        let text = Sentence(id: "s5", text: "Furnace is eighty-five hundred, the thermostat, um, one-ninety.")
+    @Test func aWeakerCloudAnswerDoesNotReplaceTheDeviceAnswer() async {
+        // Device: thermostat line, furnace dropped (1 reason). Cloud: nothing usable but an unclear card and a dropped price (2).
+        let device = ScriptedModel(.device, [.add(item: "thermostat", price: "one-ninety")])
+        let cloud = ScriptedModel(.cloud("m"), [.add(item: "furnace", price: "eight thousand five hundred dollars"), .unclear(item: "thermostat", question: "?")])
+        let r = await parser(device: device, cloud: cloud, checkPrices: true).parse(furnace)
+        #expect(r.source == .device)
+        #expect(!r.escalated)
+        #expect(r.lines.map(\.price) == [190])
+        #expect(r.cloudError == "cloud answer was weaker than the device answer")
+        #expect(r.needsCheck)
+    }
+
+    @Test func spokenPriceDroppedByTheDeviceIsRecoveredByTheCloud() async {
         let device = ScriptedModel(.device, [.add(item: "thermostat", price: "one-ninety")])
         let cloud = ScriptedModel(.cloud("m"), [.add(item: "furnace", price: "eighty-five hundred"), .add(item: "thermostat", price: "one-ninety")])
-        let r = await parser(.generableSpan, device: device, cloud: cloud).parse(text)
+        let r = await parser(.generableSpan, device: device, cloud: cloud, checkPrices: true).parse(furnace)
         #expect(r.escalated)
         #expect(r.lines.map(\.price) == [8500, 190])
-    }
-
-    @Test func quantitiesDoNotCountAsMissingPrices() async {
-        let text = Sentence(id: "s6", text: "Baseboard's two and a quarter a foot, and there's maybe sixty feet.")
-        let device = ScriptedModel(.device, [.add(item: "baseboard", price: "two and a quarter", unit: "ft", qty: "sixty feet")])
-        let cloud = ScriptedModel(.cloud("m"), [])
-        let r = await parser(.generableSpan, device: device, cloud: cloud).parse(text)
-        #expect(!r.escalated)
-        #expect(await cloud.prompts.isEmpty)
-    }
-
-    @Test func aCorrectedPriceDoesNotCountAsMissing() async {
-        let text = Sentence(id: "s7", text: "Baseboard's two-fifty a foot... no, two and a quarter a foot, and there's maybe sixty feet.")
-        let device = ScriptedModel(.device, [.add(item: "baseboard", price: "two and a quarter", unit: "ft", qty: "sixty feet")])
-        let cloud = ScriptedModel(.cloud("m"), [])
-        let r = await parser(.generableSpan, device: device, cloud: cloud).parse(text)
-        #expect(!r.escalated)
-        #expect(await cloud.prompts.isEmpty)
     }
 
     @Test func anEmptyCloudAnswerDoesNotReplaceTheDeviceLines() async {
         let device = ScriptedModel(.device, [.add(item: "shower door", price: "eight-fifty", unit: "ft")])
         let cloud = ScriptedModel(.cloud("m"), [])
-        let r = await parser(.generableSpan, device: device, cloud: cloud).parse(shower)
+        let r = await parser(.generableSpan, device: device, cloud: cloud, checkPrices: true).parse(shower)
         #expect(r.source == .device)
         #expect(r.lines.map(\.price) == [8.5])
         #expect(r.cloudError == "cloud answer was empty")
+        #expect(r.needsCheck)
+    }
+
+    @Test func cloudCheckUsesOneGuidedGenerationCallEvenInToolsMode() async {
+        // Core measurement: tools cost two cloud requests per sentence (tool turn + final answer), a JSON schema one.
+        let device = ScriptedModel(.device, [.add(item: "shower door", price: "eight-fifty", unit: "ft")])
+        let cloud = ScriptedModel(.cloud("m"), [.add(item: "shower door", price: "eight-fifty")])
+        _ = await parser(.toolsSpan, device: device, cloud: cloud, checkPrices: true).parse(shower)
+        #expect(await device.calls == ["tools"])
+        #expect(await cloud.calls == ["spans"])
+    }
+
+    @Test func deviceFailureFallsBackToTheCloud() async {
+        let device = ScriptedModel(.device, [.fail("modelNotReady")])
+        let cloud = ScriptedModel(.cloud("m"), [.add(item: "vanity and top", price: "forty-two hundred")])
+        let r = await parser(device: device, cloud: cloud, checkPrices: true).parse(vanity)
+        #expect(r.source == .cloud("m"))
+        #expect(r.lines.map(\.price) == [4200])
+        #expect(r.deviceError == "modelNotReady")
+    }
+
+    @Test func anUnclearSentenceWithoutANumberIsCheckedToo() async {
+        let device = ScriptedModel(.device, [.unclear(item: "tile", question: "Tile: firm price?")])
+        let cloud = ScriptedModel(.cloud("m"), [.unclear(item: "tile", question: "Tile: firm price?")])
+        _ = await parser(device: device, cloud: cloud, checkPrices: true).parse(tileLater)
+        #expect(await cloud.prompts == [tileLater.text])
+    }
+
+    @Test func smallTalkIsNeverSent() async {
+        let device = ScriptedModel(.device, [])
+        let cloud = ScriptedModel(.cloud("m"), [])
+        let r = await parser(device: device, cloud: cloud, checkPrices: true).parse(Sentence(id: "s4", text: "Nice house, how long have you been here?"))
+        #expect(r.outcomes.isEmpty)
+        #expect(!r.needsCheck)
+        #expect(await cloud.prompts.isEmpty)
+    }
+
+    @Test func theRemoteKillSwitchOrNoNetworkStillKeepsTextOnThePhone() async {
+        for (enabled, allowed) in [(false, true), (true, false)] {
+            let device = ScriptedModel(.device, [.add(item: "shower door", price: "eight-fifty", unit: "ft")])
+            let cloud = ScriptedModel(.cloud("m"), [.add(item: "shower door", price: "eight-fifty")])
+            let r = await parser(device: device, cloud: cloud, checkPrices: true, cloudEnabled: enabled, allowed: allowed).parse(shower)
+            #expect(r.source == .device)
+            #expect(r.needsCheck)
+            #expect(await cloud.prompts.isEmpty)
+        }
+    }
+
+    @Test func anAnswerTheHybridAlreadyGotFromTheCloudIsNotCheckedTwice() async {
+        // HybridModel answers from Gemini when the on-device model is unavailable: that answer is already a cloud answer.
+        let device = ScriptedModel(.cloud("gemini-3.5-flash-lite"), [.add(item: "vanity and top", price: "forty-two hundred")])
+        let cloud = ScriptedModel(.cloud("gemini-3.5-flash-lite"), [.add(item: "vanity and top", price: "forty-two hundred")])
+        let r = await parser(device: device, cloud: cloud, checkPrices: true).parse(vanity)
+        #expect(r.source == .cloud("gemini-3.5-flash-lite"))
+        #expect(r.cloudChecked)
+        #expect(await cloud.prompts.isEmpty)
+    }
+
+    @Test func theSwitchDecidesWhetherTheHybridModelMayBeUsed() async {
+        let hybrid = ScriptedModel(.device, [.add(item: "vanity and top", price: "forty-two hundred")])
+        let local = ScriptedModel(.device, [.add(item: "vanity and top", price: "forty-two hundred")])
+        let cloud = ScriptedModel(.cloud("m"), [.add(item: "vanity and top", price: "forty-two hundred")])
+        let flag = Flag()
+        let p = SentenceParser.wired(config: .default, hybrid: hybrid, localOnly: local, cloud: cloud,
+                                     checkPricesInCloud: { flag.value }, cloudAllowed: { true })
+        _ = await p.parse(vanity)
+        flag.value = true
+        _ = await p.parse(vanity)
+        #expect(await local.prompts.count == 1)
+        #expect(await hybrid.prompts.count == 1)
+        #expect(await cloud.prompts.count == 1)
     }
 
     @Test func consentAwareModelUsesTheLocalModelWhenCloudIsNotAllowed() async throws {
@@ -236,4 +372,3 @@ final class Flag: @unchecked Sendable {
         set { lock.lock(); v = newValue; lock.unlock() }
     }
 }
-
