@@ -85,6 +85,15 @@ export function buildRows(a: CloudBid, b: CloudBid, pairs: Pair[]): { rows: Comp
   return { rows, problems };
 }
 
+/** A cached table is trusted only if its amounts are exactly the two bids' own line totals. */
+export function matchesBids(c: Comparison, a: CloudBid, b: CloudBid): boolean {
+  const sorted = (xs: number[]) => [...xs].sort((x, y) => x - y).join(",");
+  const linesOf = (bid: CloudBid) => sorted(bid.lines.filter((l) => l.total_cents !== undefined).map((l) => l.total_cents! / 100));
+  const rowsOf = (pick: "bid_a" | "bid_b") => sorted(c.rows.map((r) => r[pick]).filter((v): v is number => v !== null));
+  const total = (bid: CloudBid) => bid.lines.reduce((s, l) => s + (l.total_cents ?? 0), 0) / 100;
+  return c.label_a === a.label && c.label_b === b.label && rowsOf("bid_a") === linesOf(a) && rowsOf("bid_b") === linesOf(b) && c.total_a === total(a) && c.total_b === total(b);
+}
+
 export async function compareBids(
   bidA: CloudBid,
   bidB: CloudBid,
@@ -93,15 +102,19 @@ export async function compareBids(
   const a = CloudBid.parse(bidA);
   const b = CloudBid.parse(bidB);
   const key = deps.cache && deps.uid ? await cacheKey(a, b, deps.model.name, COMPARE_PROMPT_VERSION) : null;
+  const cacheProblems: string[] = [];
   if (key && deps.cache && deps.uid) {
     const hit = await deps.cache.get(deps.uid, key);
-    if (hit) return { comparison: hit.comparison, source: "cache", model: hit.model, problems: [] };
+    if (hit && matchesBids(hit.comparison, a, b)) return { comparison: hit.comparison, source: "cache", model: hit.model, problems: [] };
+    if (hit) cacheProblems.push("cached table did not match the bids");
   }
 
   const prompt = `Bid A (${a.label}):\n${describeLines(a)}\n\nBid B (${b.label}):\n${describeLines(b)}`;
   const res = await deps.model.generateJson(prompt, pairsSchema, COMPARE_SYSTEM);
   const pairs = ((res.json as { pairs?: Pair[] } | null)?.pairs ?? []).filter((p) => p && typeof p === "object");
-  const { rows, problems } = buildRows(a, b, pairs);
+  const built = buildRows(a, b, pairs);
+  const rows = built.rows;
+  const problems = [...cacheProblems, ...built.problems];
   const comparison = Comparison.parse({
     label_a: a.label,
     label_b: b.label,
@@ -120,7 +133,12 @@ export async function compareBids(
       n_missing: rows.filter((r) => r.missing_in !== null).length,
     };
     assertNoSpeech(value);
-    await deps.cache.set(deps.uid, key, value);
+    try {
+      await deps.cache.set(deps.uid, key, value);
+    } catch (e) {
+      // The comparison itself is fine; a cache that refuses the write (rules, network) must not lose it.
+      problems.push(`cache write failed: ${e instanceof Error ? e.message : String(e)}`);
+    }
   }
   return { comparison, source: res.source, model: deps.model.name, problems };
 }

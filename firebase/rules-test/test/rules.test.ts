@@ -148,15 +148,14 @@ describe("everything else", () => {
     await assertFails(getDoc(doc(anon(), "notes", "x")));
   });
 
-  it("without Auth, users/* is unreachable", async () => {
+  it("a signed-out client cannot reach users/*", async () => {
     await assertFails(setDoc(doc(anon(), "users", "alice", "comparisons", KEY), cacheDoc()));
     await assertFails(getDoc(doc(anon(), "users", "alice", "comparisons", KEY)));
   });
 });
 
-// Turns on once Authentication → Get started → Anonymous is enabled in the Firebase project and the app
-// switches to users/{uid}. Run with HYS_AUTH_READY=1.
-describe.skipIf(!process.env.HYS_AUTH_READY)("users/{uid} — per-user paths with anonymous Auth", () => {
+// Anonymous Auth is enabled in rb-heard-you-say-23ef (2026-11-24, provisionFirebaseApp, no billing).
+describe("users/{uid} — per-user paths with anonymous Auth", () => {
   it("the owner can create and read their comparison", async () => {
     const alice = env.authenticatedContext("alice").firestore();
     await assertSucceeds(setDoc(doc(alice, "users", "alice", "comparisons", KEY), cacheDoc()));

@@ -2,7 +2,8 @@
 // App Check (debug provider in development, reCAPTCHA Enterprise on the hosted demo), Remote Config.
 import { initializeApp, type FirebaseApp, type FirebaseOptions } from "firebase/app";
 import { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode, type AI, type Schema } from "firebase/ai";
-import { initializeAppCheck, ReCaptchaEnterpriseProvider, type AppCheck } from "firebase/app-check";
+import { CustomProvider, initializeAppCheck, ReCaptchaEnterpriseProvider, type AppCheck } from "firebase/app-check";
+import { getAuth, signInAnonymously } from "firebase/auth";
 import type { JsonModel, JsonModelResult } from "./model";
 
 export interface InitOptions {
@@ -77,4 +78,19 @@ export async function fetchRemoteValues(app: FirebaseApp, defaults: Record<strin
   rc.defaultConfig = defaults;
   await fetchAndActivate(rc);
   return Object.fromEntries(Object.entries(getAll(rc)).map(([k, v]) => [k, v.asString()]));
+}
+
+/** Anonymous Firebase Auth: the uid that owns users/{uid}/... in Firestore. */
+export async function signInAnonymous(app: FirebaseApp): Promise<string> {
+  const auth = getAuth(app);
+  if (auth.currentUser) return auth.currentUser.uid;
+  return (await signInAnonymously(auth)).user.uid;
+}
+
+/**
+ * App Check with a token source we supply, for tools that run outside a browser (Node scripts, live tests):
+ * `getToken` exchanges a debug token kept outside the repo. Never use it in a shipped app.
+ */
+export function startCustomAppCheck(app: FirebaseApp, getToken: () => Promise<{ token: string; expireTimeMillis: number }>): AppCheck {
+  return initializeAppCheck(app, { provider: new CustomProvider({ getToken }), isTokenAutoRefreshEnabled: false });
 }

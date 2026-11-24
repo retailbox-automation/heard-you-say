@@ -1,21 +1,22 @@
 {
-  "name": "@heard-you-say/core",
-  "version": "0.1.0",
-  "private": true,
-  "license": "Apache-2.0",
-  "type": "module",
-  "scripts": {
-    "test": "vitest run",
-    "typecheck": "tsc --noEmit",
-    "live": "HYS_LIVE=1 vitest run test/live"
-  },
-  "dependencies": {
-    "firebase": "13.2.0",
-    "zod": "4.6.7"
-  },
-  "devDependencies": {
-    "@types/node": "24.10.1",
-    "typescript": "6.0.3",
-    "vitest": "5.0.5"
-  }
+ "name": "@heard-you-say/core",
+ "version": "0.1.0",
+ "private": true,
+ "license": "Apache-2.0",
+ "type": "module",
+ "scripts": {
+  "test": "vitest run",
+  "typecheck": "tsc --noEmit",
+  "live": "HYS_LIVE=1 vitest run test/live/firestore.live.test.ts --silent=false",
+  "live:ai": "HYS_LIVE=1 HYS_LIVE_AI=1 vitest run test/live/ai.live.test.ts --silent=false"
+ },
+ "dependencies": {
+  "firebase": "13.2.0",
+  "zod": "4.6.7"
+ },
+ "devDependencies": {
+  "@types/node": "24.10.1",
+  "typescript": "6.0.3",
+  "vitest": "5.0.5"
+ }
 }

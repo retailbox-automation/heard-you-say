@@ -70,3 +70,8 @@ export async function writeRunMeta(db: Firestore, uid: string, runId: string, me
   assertNoSpeech(m);
   await setDoc(doc(db, "users", uid, "runs", runId), m);
 }
+
+/** Per-user cache when signed in (anonymous Auth), content-addressed cache otherwise. */
+export function comparisonCacheFor(db: Firestore, uid: string | null): ComparisonCache {
+  return uid ? firestoreComparisonCache(db) : firestoreContentCache(db);
+}

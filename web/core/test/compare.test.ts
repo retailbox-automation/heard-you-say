@@ -83,4 +83,24 @@ describe("compareBids — the cloud model only matches line ids; every number co
     const other = await compareBids(bidA, bidB, { model, cache, uid: "u2" });
     expect(other.source).toBe("in_cloud");
   });
+
+  it("a cached table that does not match the bids is ignored and recomputed", async () => {
+    const cache = new MemoryCache();
+    const model = new ScriptedModel("m", [goodPairs, goodPairs]);
+    await compareBids(bidA, bidB, { model, cache, uid: "u1" });
+    const [k, v] = [...cache.entries.entries()][0]!;
+    cache.entries.set(k, { ...v, comparison: { ...v.comparison, rows: v.comparison.rows.map((r) => (r.item === "permit" ? { ...r, bid_a: 35 } : r)) } });
+    const r = await compareBids(bidA, bidB, { model, cache, uid: "u1" });
+    expect(r.source).toBe("in_cloud");
+    expect(r.problems).toContain("cached table did not match the bids");
+    expect(r.comparison.rows.find((x) => x.item === "permit")!.bid_a).toBe(350);
+  });
+
+  it("a cache that refuses the write does not lose the comparison", async () => {
+    const cache = { get: async () => null, set: async () => { throw new Error("permission-denied"); } };
+    const r = await compareBids(bidA, bidB, { model: new ScriptedModel("m", [goodPairs]), cache, uid: "u1" });
+    expect(r.comparison.rows).toHaveLength(6);
+    expect(r.problems).toContain("cache write failed: permission-denied");
+  });
 });
+
