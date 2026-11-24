@@ -1,0 +1,82 @@
+rules_version = '2';
+
+// Heard You Say Firestore rules.
+// Stored: structured comparison tables (as one JSON string with a hard size cap) and walkthrough counters.
+// Never stored: speech text or audio. Any document with an unexpected field, a wrong type or an
+// oversized value is refused.
+//
+// Until Firebase Auth is set up (Authentication → Get started → Anonymous) the app uses:
+//   cache/{sha256}  content-addressed comparison cache: get + create only, no list/update/delete;
+//   runs/{uuid}     write-only walkthrough counters.
+// Without Auth anyone holding the public web config can write, so every field is typed and bounded.
+// users/{uid}/... is ready for anonymous Auth and is unreachable until Auth exists (request.auth is null).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function noSpeech(data) {
+      return !data.keys().hasAny(['text', 'sentence', 'sentence_id', 'sentence_text', 'transcript', 'audio', 'words']);
+    }
+
+    function boundedInt(v, max) {
+      return v is int && v >= 0 && v <= max;
+    }
+
+    function validCache(data) {
+      return noSpeech(data)
+        && data.keys().hasOnly(['comparison_json', 'model', 'prompt_version', 'created_at', 'n_rows', 'n_missing'])
+        && data.keys().hasAll(['comparison_json', 'model', 'prompt_version', 'created_at', 'n_rows', 'n_missing'])
+        && data.comparison_json is string && data.comparison_json.size() <= 16000
+        && data.model is string && data.model.size() <= 64
+        && boundedInt(data.prompt_version, 100)
+        && data.created_at is int
+        && boundedInt(data.n_rows, 200)
+        && boundedInt(data.n_missing, 200);
+    }
+
+    function validRun(data) {
+      return noSpeech(data)
+        && data.keys().hasOnly(['created_at', 'sentences_on_device', 'sentences_to_cloud', 'lines_heard',
+                                'lines_confirmed', 'cloud_calls', 'device_ms_p50', 'model', 'parse_mode'])
+        && data.keys().hasAll(['created_at', 'sentences_on_device', 'sentences_to_cloud', 'lines_heard',
+                               'lines_confirmed', 'cloud_calls', 'model', 'parse_mode'])
+        && data.created_at is int
+        && boundedInt(data.sentences_on_device, 100000)
+        && boundedInt(data.sentences_to_cloud, 100000)
+        && boundedInt(data.lines_heard, 10000)
+        && boundedInt(data.lines_confirmed, 10000)
+        && boundedInt(data.cloud_calls, 100000)
+        && (!('device_ms_p50' in data) || (data.device_ms_p50 is number && data.device_ms_p50 >= 0 && data.device_ms_p50 <= 600000))
+        && data.model is string && data.model.size() <= 64
+        && data.parse_mode in ['tools_span', 'generable_span'];
+    }
+
+    match /cache/{key} {
+      allow get: if key.matches('^[0-9a-f]{64}$');
+      allow list, update, delete: if false;
+      allow create: if key.matches('^[0-9a-f]{64}$') && validCache(request.resource.data);
+    }
+
+    match /runs/{runId} {
+      allow read, update, delete: if false;
+      allow create: if runId.matches('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$') && validRun(request.resource.data);
+    }
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    match /users/{uid}/comparisons/{key} {
+      allow get, delete: if isOwner(uid);
+      allow list: if false;
+      allow create, update: if isOwner(uid) && key.matches('^[0-9a-f]{64}$') && validCache(request.resource.data);
+    }
+
+    match /users/{uid}/runs/{runId} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validRun(request.resource.data);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

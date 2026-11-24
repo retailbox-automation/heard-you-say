@@ -1,0 +1,16 @@
+{
+  "name": "@heard-you-say/rules-test",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "test": "firebase emulators:exec --only firestore --project demo-heard-you-say --config ../../firebase.json 'vitest run'"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "6.0.0",
+    "firebase": "13.2.0",
+    "firebase-tools": "15.35.0",
+    "vitest": "5.0.5"
+  }
+}
