@@ -27,10 +27,30 @@ export const DEFAULT_CONFIG: HysConfig = {
   plausibility_rules: {
     ft: { min: 0.5, max: 150 },
     "sq ft": { min: 0.5, max: 150 },
-    each: { min: 0, max: 20000 },
+    each: { min: 0, max: 5000 },
     hour: { min: 15, max: 300 },
     lump: { min: 0, max: 250000 },
-    items: {},
+    // Cheap work by keyword: a ×100 speech error ("one-fifty a square foot" heard as "150") stays inside the
+    // generic per-unit range, so these keys tighten it. Matching: see plausibility.ts.
+    items: {
+      paint: { "sq ft": { min: 0.3, max: 15 }, "ft": { min: 0.3, max: 15 } },
+      primer: { "sq ft": { min: 0.3, max: 15 }, "ft": { min: 0.3, max: 15 } },
+      stain: { "sq ft": { min: 0.3, max: 15 }, "ft": { min: 0.3, max: 15 } },
+      baseboard: { "ft": { min: 0.5, max: 30 } },
+      "base shoe": { "ft": { min: 0.5, max: 30 } },
+      "quarter round": { "ft": { min: 0.5, max: 30 } },
+      trim: { "ft": { min: 0.5, max: 30 } },
+      molding: { "ft": { min: 0.5, max: 30 } },
+      moulding: { "ft": { min: 0.5, max: 30 } },
+      casing: { "ft": { min: 0.5, max: 30 } },
+      caulk: { "ft": { min: 0.3, max: 15 } },
+      underlayment: { "sq ft": { min: 0.1, max: 5 } },
+      "house wrap": { "sq ft": { min: 0.1, max: 5 } },
+      housewrap: { "sq ft": { min: 0.1, max: 5 } },
+      insulation: { "sq ft": { min: 0.3, max: 10 } },
+      sod: { "sq ft": { min: 0.2, max: 5 } },
+      drywall: { "sq ft": { min: 0.5, max: 15 } },
+    },
   },
 };
 

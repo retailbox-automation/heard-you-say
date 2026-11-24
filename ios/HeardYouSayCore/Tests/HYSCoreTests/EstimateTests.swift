@@ -74,6 +74,40 @@ struct PlausibilityTests {
     @Test func negativePriceIsImplausible() {
         #expect(rules.check(price: -5, unit: .lump, qty: nil, item: "x") == .implausible(suggestion: nil))
     }
+
+    struct Case: Decodable {
+        let id, item, unit, verdict: String
+        let price: Double
+        let qty, suggestion: Double?
+    }
+
+    @Test func sharedCasesMatchTypeScript() throws {
+        // shared/fixtures/plausibility.json: the same cases run in web/core (checkRate).
+        struct File: Decodable { let cases: [Case] }
+        let cases = try JSONDecoder().decode(File.self, from: Fixtures.data("plausibility.json")).cases
+        #expect(cases.count >= 40)
+        for c in cases {
+            let unit = try #require(RateUnit(rawValue: c.unit), "\(c.id)")
+            let want: PlausibilityVerdict = c.verdict == "ok" ? .ok : .implausible(suggestion: c.suggestion)
+            #expect(rules.check(price: c.price, unit: unit, qty: c.qty, item: c.item) == want, "\(c.id) \(c.item) \(c.price)/\(c.unit)")
+        }
+    }
+
+    @Test(arguments: ["hys1/phrases.jsonl", "hys1/holdout.jsonl"])
+    func goldPricesOfTheMeasurementSetsAreNeverFlagged(_ file: String) throws {
+        // Must-not-flag: every priced line of the gold sets passes (a false "?" costs the homeowner a question).
+        var checked = 0
+        for row in try Fixtures.jsonl(file) {
+            for g in row["gold"] as? [[String: Any]] ?? [] where g["type"] as? String == "line" {
+                guard let unit = RateUnit(rawValue: g["unit"] as? String ?? "lump"), let price = (g["price"] as? NSNumber)?.doubleValue else { continue }
+                let qty = (g["qty"] as? NSNumber)?.doubleValue
+                let item = g["item"] as? String ?? ""
+                #expect(rules.check(price: price, unit: unit, qty: qty, item: item) == .ok, "\(row["id"] ?? "?") \(item) \(price)/\(unit.rawValue)")
+                checked += 1
+            }
+        }
+        #expect(checked > 50)
+    }
 }
 
 @Suite("Cloud payload — only checked lines leave the phone, never sentence text or audio")
