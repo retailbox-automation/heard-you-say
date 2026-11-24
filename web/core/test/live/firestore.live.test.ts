@@ -1,4 +1,5 @@
-// Live Firestore check without model calls: anonymous Auth, users/{uid} cache under the deployed rules,
+// Live Firestore check without model calls: anonymous Auth, users/{uid} cache under the deployed rules
+// (with the per-user document budget: needs the firestore.rules of this branch deployed),
 // App Check enforced for Firestore (a client without App Check is refused).
 // Run: HYS_APPCHECK_DEBUG_TOKEN_FILE=… npm run live
 import { deleteApp } from "firebase/app";
@@ -66,6 +67,12 @@ describe("live: anonymous Auth + Firestore with App Check enforced", () => {
     await writeAnonymousRunMeta(db, crypto.randomUUID(), meta);
     await expect(writeRunMeta(db, uid, crypto.randomUUID(), { ...meta, note: "x" } as never)).rejects.toThrow();
     console.log(JSON.stringify({ step: "run-meta", written: 2 }));
+  }, 30000);
+
+  it("the deployed rules refuse a users/{uid} document that did not pay a budget step", async () => {
+    const meta = { created_at: Date.now(), sentences_on_device: 1, sentences_to_cloud: 0, lines_heard: 1, lines_confirmed: 1, cloud_calls: 0, model: "m", parse_mode: "tools_span", seq: 1 };
+    await expect(setDoc(doc(db, "users", uid, "runs", crypto.randomUUID()), meta)).rejects.toThrow(/permission/i);
+    console.log(JSON.stringify({ step: "budget-unpaid-refused", refused: true }));
   }, 30000);
 
   it("control: a signed-in client WITHOUT App Check is refused", async () => {

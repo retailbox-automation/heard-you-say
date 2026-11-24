@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fromStored, MAX_PAIRS_JSON, toStored } from "../src/firestore";
+import { fromStored, MAX_PAIRS_JSON, MAX_USER_DOCS, planUserWrite, toStored } from "../src/firestore";
 import type { CachedComparison } from "../src/cache";
 
 const value: CachedComparison = {
@@ -31,5 +31,34 @@ describe("Firestore storage form — the pairing as one capped JSON string, no s
   it("a corrupted document reads as a cache miss, not a crash", () => {
     expect(fromStored({ ...toStored(value), pairs_json: "{not json" })).toBeNull();
     expect(fromStored({ ...toStored(value), pairs_json: JSON.stringify({ rows: "x" }) })).toBeNull();
+  });
+});
+
+describe("users/{uid} writes — paid in the same transaction so the rules can count them", () => {
+  const run = { created_at: 1, sentences_on_device: 2, sentences_to_cloud: 0, lines_heard: 1, lines_confirmed: 1, cloud_calls: 0, model: "m", parse_mode: "tools_span" };
+
+  it("a new document pays one step: quota n+1, a receipt naming it, and seq on the document", () => {
+    expect(planUserWrite("u1", "runs", "r1", run, null, 4)).toEqual([
+      { path: ["users", "u1", "meta", "quota"], data: { n: 5 } },
+      { path: ["users", "u1", "seq", "5"], data: { doc: "r1" } },
+      { path: ["users", "u1", "runs", "r1"], data: { ...run, seq: 5 } },
+    ]);
+  });
+
+  it("the first document of a user starts the budget at 1", () => {
+    expect(planUserWrite("u1", "comparisons", "k", run, null, null)[0]).toEqual({ path: ["users", "u1", "meta", "quota"], data: { n: 1 } });
+  });
+
+  it("an update keeps its step number and costs nothing", () => {
+    expect(planUserWrite("u1", "comparisons", "k", run, 3, 9)).toEqual([{ path: ["users", "u1", "comparisons", "k"], data: { ...run, seq: 3 } }]);
+  });
+
+  it("past the budget the write is refused before it reaches Firestore", () => {
+    expect(MAX_USER_DOCS).toBe(200);
+    expect(() => planUserWrite("u1", "runs", "r1", run, null, 200)).toThrow(/200/);
+  });
+
+  it("the step number never comes back out of the cache", () => {
+    expect(fromStored({ ...toStored(value), seq: 3 } as never)).toEqual(value);
   });
 });

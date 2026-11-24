@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from "@firebase/rules-unit-testing";
-import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc } from "firebase/firestore";
+import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc, writeBatch, type Firestore } from "firebase/firestore";
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 
 const KEY = "a".repeat(64);
@@ -160,27 +160,96 @@ describe("everything else", () => {
 });
 
 // Anonymous Auth is enabled in rb-heard-you-say-23ef (2026-11-24, provisionFirebaseApp, no billing).
+// A new document under users/{uid} is paid for in the same batch: quota n → n+1 and seq/{n} naming it.
+async function paidCreate(db: Firestore, uid: string, coll: "comparisons" | "runs", id: string, data: Record<string, unknown>,
+                          opts: { n?: number; seqDoc?: string; seq?: number; extra?: [string, Record<string, unknown>][] } = {}) {
+  const n = opts.n ?? 1;
+  const b = writeBatch(db);
+  b.set(doc(db, "users", uid, "meta", "quota"), { n });
+  b.set(doc(db, "users", uid, "seq", String(n)), { doc: opts.seqDoc ?? id });
+  b.set(doc(db, "users", uid, coll, id), { ...data, seq: opts.seq ?? n });
+  for (const [cid, d] of opts.extra ?? []) b.set(doc(db, "users", uid, coll, cid), d);
+  await b.commit();
+}
+
+async function seedQuota(uid: string, n: number) {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), "users", uid, "meta", "quota"), { n });
+  });
+}
+
 describe("users/{uid} — per-user paths with anonymous Auth", () => {
-  it("the owner can create and read their comparison", async () => {
+  it("the owner can create a paid comparison and read it", async () => {
     const alice = env.authenticatedContext("alice").firestore();
-    await assertSucceeds(setDoc(doc(alice, "users", "alice", "comparisons", KEY), cacheDoc()));
+    await assertSucceeds(paidCreate(alice, "alice", "comparisons", KEY, cacheDoc()));
     await assertSucceeds(getDoc(doc(alice, "users", "alice", "comparisons", KEY)));
   });
 
-  it("another user cannot read or write it", async () => {
+  it("another user cannot read or write it, nor spend the owner's budget", async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
-      await setDoc(doc(ctx.firestore(), "users", "alice", "comparisons", KEY), cacheDoc());
+      await setDoc(doc(ctx.firestore(), "users", "alice", "comparisons", KEY), { ...cacheDoc(), seq: 1 });
     });
     const bob = env.authenticatedContext("bob").firestore();
     await assertFails(getDoc(doc(bob, "users", "alice", "comparisons", KEY)));
-    await assertFails(setDoc(doc(bob, "users", "alice", "comparisons", "c".repeat(64)), cacheDoc()));
+    await assertFails(paidCreate(bob, "alice", "comparisons", "c".repeat(64), cacheDoc()));
+    await assertFails(setDoc(doc(bob, "users", "alice", "meta", "quota"), { n: 1 }));
   });
 
   it("the owner's documents follow the same schema", async () => {
     const alice = env.authenticatedContext("alice").firestore();
-    await assertFails(setDoc(doc(alice, "users", "alice", "comparisons", KEY), cacheDoc({ text: "x" })));
-    await assertSucceeds(setDoc(doc(alice, "users", "alice", "runs", RUN), runDoc()));
-    await assertFails(setDoc(doc(alice, "users", "alice", "runs", RUN), runDoc({ note: "x" })));
-    await assertFails(setDoc(doc(alice, "users", "alice", "runs", "run-1"), runDoc()));
+    await assertFails(paidCreate(alice, "alice", "comparisons", KEY, cacheDoc({ text: "x" })));
+    await assertSucceeds(paidCreate(alice, "alice", "runs", RUN, runDoc()));
+    await assertFails(paidCreate(alice, "alice", "runs", "0b7c2a9e-3f41-4c55-9a1e-6d2f8b0c4e12", runDoc({ note: "x" }), { n: 2 }));
+    await assertFails(paidCreate(alice, "alice", "runs", "run-1", runDoc(), { n: 2 }));
+  });
+});
+
+describe("users/{uid} — a document budget the rules can count (Spark: no Cloud Functions)", () => {
+  it("a document written without paying is refused", async () => {
+    const alice = env.authenticatedContext("alice").firestore();
+    await assertFails(setDoc(doc(alice, "users", "alice", "comparisons", KEY), { ...cacheDoc(), seq: 1 }));
+    await assertFails(setDoc(doc(alice, "users", "alice", "runs", RUN), { ...runDoc(), seq: 1 }));
+  });
+
+  it("each step pays for the next number only", async () => {
+    const alice = env.authenticatedContext("alice").firestore();
+    await assertSucceeds(paidCreate(alice, "alice", "runs", RUN, runDoc(), { n: 1 }));
+    await assertFails(paidCreate(alice, "alice", "comparisons", KEY, cacheDoc(), { n: 3 }));
+    await assertSucceeds(paidCreate(alice, "alice", "comparisons", KEY, cacheDoc(), { n: 2 }));
+  });
+
+  it("one step cannot pay for two documents", async () => {
+    const alice = env.authenticatedContext("alice").firestore();
+    const second = "b".repeat(64);
+    await assertFails(paidCreate(alice, "alice", "comparisons", KEY, cacheDoc(), { extra: [[second, { ...cacheDoc(), seq: 1 }]] }));
+  });
+
+  it("the receipt must name this document and the document must carry the step number", async () => {
+    const alice = env.authenticatedContext("alice").firestore();
+    await assertFails(paidCreate(alice, "alice", "comparisons", KEY, cacheDoc(), { seqDoc: "b".repeat(64) }));
+    await assertFails(paidCreate(alice, "alice", "comparisons", KEY, cacheDoc(), { seq: 7 }));
+  });
+
+  it("the budget stops at 200 documents per user", async () => {
+    const alice = env.authenticatedContext("alice").firestore();
+    await seedQuota("alice", 199);
+    await assertSucceeds(paidCreate(alice, "alice", "runs", RUN, runDoc(), { n: 200 }));
+    await assertFails(paidCreate(alice, "alice", "comparisons", KEY, cacheDoc(), { n: 201 }));
+  });
+
+  it("the budget cannot be lowered, reset or skipped", async () => {
+    const alice = env.authenticatedContext("alice").firestore();
+    await seedQuota("alice", 5);
+    await assertFails(setDoc(doc(alice, "users", "alice", "meta", "quota"), { n: 4 }));
+    await assertFails(setDoc(doc(alice, "users", "alice", "meta", "quota"), { n: 7 }));
+    await assertFails(deleteDoc(doc(alice, "users", "alice", "meta", "quota")));
+    await assertFails(setDoc(doc(alice, "users", "alice", "meta", "quota"), { n: 6, note: "x" }));
+  });
+
+  it("updating an existing document costs nothing but keeps its step number", async () => {
+    const alice = env.authenticatedContext("alice").firestore();
+    await assertSucceeds(paidCreate(alice, "alice", "comparisons", KEY, cacheDoc()));
+    await assertSucceeds(setDoc(doc(alice, "users", "alice", "comparisons", KEY), { ...cacheDoc({ n_rows: 2 }), seq: 1 }));
+    await assertFails(setDoc(doc(alice, "users", "alice", "comparisons", KEY), { ...cacheDoc({ n_rows: 3 }), seq: 9 }));
   });
 });
