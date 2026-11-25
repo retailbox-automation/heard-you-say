@@ -314,12 +314,30 @@ struct LineBuilderTests {
     }
 }
 
-@Suite("Known defects — documented, not fixed while the speech measurement runs on a fixed commit")
-struct KnownDefectTests {
-    @Test func twoItemsCopyingTheSamePriceWordsCountOneAmountTwice() {
+@Suite("Compound items — one priced thing the model named twice is one line (reg:1c624e6c)")
+struct CompoundItemTests {
+    @Test func everyFixtureCase() throws {
+        let root = try JSONSerialization.jsonObject(with: Fixtures.data("compound-items.json")) as! [String: Any]
+        let cases = root["cases"] as! [[String: Any]]
+        #expect(cases.count >= 7)
+        for c in cases {
+            let name = c["name"] as! String
+            let text = c["text"] as! String
+            let spans = (c["spans"] as! [[String: Any]]).map {
+                ModelSpan(kind: .line, item: $0["item"] as! String, scope: nil, priceWords: $0["price_words"] as! String,
+                          unit: RateUnit(rawValue: $0["unit"] as! String)!, qtyWords: "", question: nil)
+            }
+            let lines = LineBuilder(rules: .default).outcomes(sentence: Sentence(id: "s", text: text), spans: spans).compactMap { o -> [String]? in
+                if case let .line(l) = o { return [l.item, String(l.price), l.unit.rawValue] } else { return nil }
+            }
+            let expected = (c["lines"] as! [[Any]]).map { [$0[0] as! String, String(($0[1] as! NSNumber).doubleValue), $0[2] as! String] }
+            #expect(lines == expected, "\(name)")
+        }
+    }
+
+    @Test func twoItemsCopyingTheSamePriceWordsAreOneLine() {
         // Live bridge run 25.11 (05:21Z): for "The vanity and top installed 4200." Apple FM called add_line_item twice
-        // ("Top", "Vanity") with the same price words; the screen showed $4,200 twice. Decision 25.11: no core change until
-        // the frequency is counted on the D arm of the measurement.
+        // ("Top", "Vanity") with the same price words; the screen showed $4,200 twice. Was a known issue (355b257).
         let s = Sentence(id: "A2", text: "The vanity and top installed 4200.")
         let spans = ["Top", "Vanity"].map {
             ModelSpan(kind: .line, item: $0, scope: nil, priceWords: "4200", unit: .lump, qtyWords: "", question: nil)
@@ -327,9 +345,6 @@ struct KnownDefectTests {
         let prices = LineBuilder(rules: .default).outcomes(sentence: s, spans: spans).compactMap { o -> Double? in
             if case let .line(l) = o { return l.price } else { return nil }
         }
-        #expect(prices == [4200, 4200], "today's behaviour, kept visible")
-        withKnownIssue("one spoken amount is counted twice when the model splits one item into two") {
-            #expect(prices.count == 1)
-        }
+        #expect(prices == [4200])
     }
 }

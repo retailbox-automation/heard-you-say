@@ -206,7 +206,49 @@ public struct LineBuilder: Sendable {
                 out.append(ask(.missingQuantity, "\(label): \(unit.quantityQuestion)"))
             }
         }
-        return out
+        return Self.mergeSplitCompound(out, text: text, amounts: amounts)
+    }
+
+    nonisolated(unsafe) static let perUnit = try! Regex(#"\beach\b|\bapiece\b|\ba piece\b"#).ignoresCase()
+    nonisolated(unsafe) static let connector = try! Regex(#"^(?:\s|,|and|with|plus|&|\+|the|a|an|new)*$"#).ignoresCase()
+
+    /// The model sometimes names one priced thing twice with the same price words ("The vanity and top installed 4200."
+    /// → "Top $4,200" + "Vanity $4,200", reg:1c624e6c). Such lines become one line named by the sentence ("vanity and
+    /// top") — only when the sentence holds exactly one money amount (not a range), every such line is a lump sum at that
+    /// amount without a quantity, nothing is priced "each", and the item names stand next to each other in the sentence,
+    /// joined only by and / with / plus / & / +.
+    static func mergeSplitCompound(_ out: [Outcome], text: String, amounts: [SpokenAmount]) -> [Outcome] {
+        let money = amounts.filter { $0.measure == nil }
+        guard money.count == 1, let only = money.first, !only.isRange, !text.contains(perUnit) else { return out }
+        let candidates = out.indices.filter { i in
+            if case let .line(l) = out[i] { return l.unit == .lump && l.qty == nil && abs(l.price - only.value) < 0.005 }
+            return false
+        }
+        guard candidates.count >= 2 else { return out }
+        let lower = text.lowercased()
+        // Where each item's name stands in the sentence (whole words); any name not found → leave the lines alone.
+        var spots: [(index: Int, range: Range<String.Index>)] = []
+        for i in candidates {
+            guard case let .line(l) = out[i] else { return out }
+            let name = l.item.trimmingCharacters(in: .whitespaces).lowercased()
+            guard !name.isEmpty, let r = lower.firstRange(of: try! Regex("\\b" + NSRegularExpression.escapedPattern(for: name) + "\\b")) else { return out }
+            spots.append((i, r))
+        }
+        spots.sort { $0.range.lowerBound < $1.range.lowerBound }
+        for (a, b) in zip(spots, spots.dropFirst()) {
+            guard a.range.upperBound <= b.range.lowerBound, String(lower[a.range.upperBound..<b.range.lowerBound]).wholeMatch(of: connector) != nil else { return out }
+        }
+        let name = String(text[spots.first!.range.lowerBound..<spots.last!.range.upperBound])
+        let lines = candidates.compactMap { i -> LineItem? in if case let .line(l) = out[i] { l } else { nil } }
+        var merged = lines[0]
+        merged.item = name
+        merged.confidence = lines.map(\.confidence).min() ?? merged.confidence
+        merged.includesMaterial = lines.compactMap(\.includesMaterial).first
+        var result: [Outcome] = []
+        for (i, o) in out.enumerated() {
+            if i == candidates[0] { result.append(.line(merged)) } else if !candidates.contains(i) { result.append(o) }
+        }
+        return result
     }
 }
 

@@ -1,0 +1,186 @@
+{
+  "about": "One priced thing the model named twice in one sentence ('vanity and top … 4200' → 'Top' + 'Vanity', same price words). LineBuilder merges such lines into one ('vanity and top') only when the sentence holds exactly one money amount (not a range), both lines are lump sums at that amount without a quantity, the sentence has no 'each/apiece', and the item names stand next to each other joined only by and/+/&/with/plus. Swift HYSCore runs these cases (web/core has no sentence parser). 'lines' lists [item, price, unit] of the line outcomes in order.",
+  "cases": [
+    {
+      "name": "live 25.11: vanity and top split into Top and Vanity",
+      "text": "The vanity and top installed 4200.",
+      "spans": [
+        {
+          "item": "Top",
+          "price_words": "4200",
+          "unit": "lump"
+        },
+        {
+          "item": "Vanity",
+          "price_words": "4200",
+          "unit": "lump"
+        }
+      ],
+      "lines": [
+        [
+          "vanity and top",
+          4200,
+          "lump"
+        ]
+      ]
+    },
+    {
+      "name": "live 25.11: demo and haul-away (heard 'Holloway') split in two",
+      "text": "Everything comes out, demo and Holloway. Call it 1200.",
+      "spans": [
+        {
+          "item": "Holloway",
+          "price_words": "1200",
+          "unit": "lump"
+        },
+        {
+          "item": "Demo",
+          "price_words": "1200",
+          "unit": "lump"
+        }
+      ],
+      "lines": [
+        [
+          "demo and Holloway",
+          1200,
+          "lump"
+        ]
+      ]
+    },
+    {
+      "name": "spoken price words, items in sentence order",
+      "text": "The vanity and top, installed, forty-two hundred.",
+      "spans": [
+        {
+          "item": "vanity",
+          "price_words": "forty-two hundred",
+          "unit": "lump"
+        },
+        {
+          "item": "top",
+          "price_words": "forty-two hundred",
+          "unit": "lump"
+        }
+      ],
+      "lines": [
+        [
+          "vanity and top",
+          4200,
+          "lump"
+        ]
+      ]
+    },
+    {
+      "name": "not merged: two amounts in the sentence",
+      "text": "Sink six-fifty and toilet six-fifty.",
+      "spans": [
+        {
+          "item": "sink",
+          "price_words": "six-fifty",
+          "unit": "lump"
+        },
+        {
+          "item": "toilet",
+          "price_words": "six-fifty",
+          "unit": "lump"
+        }
+      ],
+      "lines": [
+        [
+          "sink",
+          650,
+          "lump"
+        ],
+        [
+          "toilet",
+          650,
+          "lump"
+        ]
+      ]
+    },
+    {
+      "name": "not merged: each",
+      "text": "Faucet and sink, a hundred fifty each.",
+      "spans": [
+        {
+          "item": "faucet",
+          "price_words": "a hundred fifty",
+          "unit": "each"
+        },
+        {
+          "item": "sink",
+          "price_words": "a hundred fifty",
+          "unit": "each"
+        }
+      ],
+      "lines": [
+        [
+          "faucet",
+          150,
+          "each"
+        ],
+        [
+          "sink",
+          150,
+          "each"
+        ]
+      ]
+    },
+    {
+      "name": "not merged: items not next to each other",
+      "text": "Demo is twelve hundred and that includes haul-away.",
+      "spans": [
+        {
+          "item": "demo",
+          "price_words": "twelve hundred",
+          "unit": "lump"
+        },
+        {
+          "item": "haul-away",
+          "price_words": "twelve hundred",
+          "unit": "lump"
+        }
+      ],
+      "lines": [
+        [
+          "demo",
+          1200,
+          "lump"
+        ],
+        [
+          "haul-away",
+          1200,
+          "lump"
+        ]
+      ]
+    },
+    {
+      "name": "not merged: a rate, not a lump sum",
+      "text": "Baseboard and trim, three-fifty a foot.",
+      "spans": [
+        {
+          "item": "baseboard",
+          "price_words": "three-fifty",
+          "unit": "ft"
+        },
+        {
+          "item": "trim",
+          "price_words": "three-fifty",
+          "unit": "ft"
+        }
+      ],
+      "lines": [
+        [
+          "baseboard",
+          3.5,
+          "ft"
+        ],
+        [
+          "trim",
+          3.5,
+          "ft"
+        ]
+      ]
+    }
+  ]
+}
