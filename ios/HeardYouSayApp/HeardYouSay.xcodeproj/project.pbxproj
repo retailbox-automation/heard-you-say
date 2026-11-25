@@ -1,0 +1,567 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0DD9728C260951C518196E63 /* WalkthroughView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A078EF6152B738023AC385FB /* WalkthroughView.swift */; };
+		13DF3B21217DC5F594C3CB1E /* HeardYouSayApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 625787A80CE5EE78955FA329 /* HeardYouSayApp.swift */; };
+		242C9A37018010409211A66A /* Bubbles.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2B17FA7FF1DC885A5B23DE0 /* Bubbles.swift */; };
+		2A3485E569F77ADEF14F568C /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AB7F5D6B85D4C42546D67A1 /* Theme.swift */; };
+		39C28561309DE0794E63D677 /* LiveMicTranscriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF41874B191079DB80A79978 /* LiveMicTranscriber.swift */; };
+		66644CE34EF5854D9ED83193 /* SheetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 879896F1FE0082377A7A8596 /* SheetViews.swift */; };
+		7BFFF3E27D2A96E7A114CA55 /* BridgeClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 928A6EB1CEFEA6CC0BCD7A92 /* BridgeClient.swift */; };
+		8AC700DD0EC807D3421ACB60 /* HYSCore in Frameworks */ = {isa = PBXBuildFile; productRef = E408A3160C1CD4E29DCE71F4 /* HYSCore */; };
+		92530E14B383025FD1B2FFF5 /* FeedBuilderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C755140A7FFDF73BF0156244 /* FeedBuilderTests.swift */; };
+		9A5495E08F371165513B2131 /* HYSFirebase in Frameworks */ = {isa = PBXBuildFile; productRef = 7452F18F3A6FCF9B15CD9172 /* HYSFirebase */; };
+		A0738D2AC5C97C29C3B0527D /* FeedBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9559EE563FFA9926D0CA033A /* FeedBuilder.swift */; };
+		A3AC92A3825119140E33F9E9 /* WalkthroughModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A370EB9A99ADD0611DB681C3 /* WalkthroughModelTests.swift */; };
+		B6FAFDDF026C639BA848FFF8 /* ParserWiring.swift in Sources */ = {isa = PBXBuildFile; fileRef = 936CE5A7F44A03D10AF561D2 /* ParserWiring.swift */; };
+		BC0BCD1B65852961F42B0335 /* TranscriptSourceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77509E5B88DF650E3C28F7A5 /* TranscriptSourceTests.swift */; };
+		C5AA4B22256A3045783A4580 /* HYSTools in Frameworks */ = {isa = PBXBuildFile; productRef = 9D8CE43A192FB0EE1CCCBD4E /* HYSTools */; };
+		CBB35997865F97B51D06EFA5 /* WalkthroughModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABE7EEA75D506A9B9FFB02B4 /* WalkthroughModel.swift */; };
+		EAD77E349D5BB0568DD451CC /* AppBoot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30390ED0DD43507EB757660A /* AppBoot.swift */; };
+		FEAF7DDF275FEC4F2B5A9890 /* ScriptedSentenceModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBBE329A9EA949807C159772 /* ScriptedSentenceModel.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		7B0FC36023ACC9DFE95C8F0A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 96F8A3EA8C9EBFC03D5729DC /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 9E6632E734686F7AF24107A6;
+			remoteInfo = HeardYouSay;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		06DB12DF57B392F48C3B8BA1 /* HeardYouSayTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = HeardYouSayTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		0AB7F5D6B85D4C42546D67A1 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		2DDABF5ADB4680E4262CFC9F /* HeardYouSay.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = HeardYouSay.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		30390ED0DD43507EB757660A /* AppBoot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppBoot.swift; sourceTree = "<group>"; };
+		625787A80CE5EE78955FA329 /* HeardYouSayApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeardYouSayApp.swift; sourceTree = "<group>"; };
+		77509E5B88DF650E3C28F7A5 /* TranscriptSourceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptSourceTests.swift; sourceTree = "<group>"; };
+		80D6DACD104DC9D8979ED481 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		879896F1FE0082377A7A8596 /* SheetViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SheetViews.swift; sourceTree = "<group>"; };
+		928A6EB1CEFEA6CC0BCD7A92 /* BridgeClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgeClient.swift; sourceTree = "<group>"; };
+		936CE5A7F44A03D10AF561D2 /* ParserWiring.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParserWiring.swift; sourceTree = "<group>"; };
+		9559EE563FFA9926D0CA033A /* FeedBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedBuilder.swift; sourceTree = "<group>"; };
+		A078EF6152B738023AC385FB /* WalkthroughView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalkthroughView.swift; sourceTree = "<group>"; };
+		A370EB9A99ADD0611DB681C3 /* WalkthroughModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalkthroughModelTests.swift; sourceTree = "<group>"; };
+		ABE7EEA75D506A9B9FFB02B4 /* WalkthroughModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalkthroughModel.swift; sourceTree = "<group>"; };
+		BBBE329A9EA949807C159772 /* ScriptedSentenceModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptedSentenceModel.swift; sourceTree = "<group>"; };
+		C2B17FA7FF1DC885A5B23DE0 /* Bubbles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bubbles.swift; sourceTree = "<group>"; };
+		C755140A7FFDF73BF0156244 /* FeedBuilderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedBuilderTests.swift; sourceTree = "<group>"; };
+		E871B1A24493664D12B371E2 /* HYSFirebase */ = {isa = PBXFileReference; lastKnownFileType = folder; name = HYSFirebase; path = ../HYSFirebase; sourceTree = SOURCE_ROOT; };
+		EDEBC2DDF4BFBE1A1A381EA1 /* HeardYouSayCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = HeardYouSayCore; path = ../HeardYouSayCore; sourceTree = SOURCE_ROOT; };
+		FF41874B191079DB80A79978 /* LiveMicTranscriber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveMicTranscriber.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		F5DB52718341BE5DC4889B8A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8AC700DD0EC807D3421ACB60 /* HYSCore in Frameworks */,
+				C5AA4B22256A3045783A4580 /* HYSTools in Frameworks */,
+				9A5495E08F371165513B2131 /* HYSFirebase in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		030E8192557170A57E5597B5 = {
+			isa = PBXGroup;
+			children = (
+				ADBFB7307F000AB1EFC5DCBD /* HeardYouSay */,
+				C6758138D218206FBC7665DD /* HeardYouSayTests */,
+				BCF74C5F79C7CCA5D7C4023F /* Packages */,
+				91DC585A596B984B4CEDCA01 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		115490CFB300330ED269EE96 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				C2B17FA7FF1DC885A5B23DE0 /* Bubbles.swift */,
+				879896F1FE0082377A7A8596 /* SheetViews.swift */,
+				0AB7F5D6B85D4C42546D67A1 /* Theme.swift */,
+				A078EF6152B738023AC385FB /* WalkthroughView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		91DC585A596B984B4CEDCA01 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				2DDABF5ADB4680E4262CFC9F /* HeardYouSay.app */,
+				06DB12DF57B392F48C3B8BA1 /* HeardYouSayTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		9CDD50DEFB48904BD732BAA2 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				30390ED0DD43507EB757660A /* AppBoot.swift */,
+				625787A80CE5EE78955FA329 /* HeardYouSayApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		9DB4CAA9846B26D2000DC76C /* Model */ = {
+			isa = PBXGroup;
+			children = (
+				9559EE563FFA9926D0CA033A /* FeedBuilder.swift */,
+				936CE5A7F44A03D10AF561D2 /* ParserWiring.swift */,
+				ABE7EEA75D506A9B9FFB02B4 /* WalkthroughModel.swift */,
+			);
+			path = Model;
+			sourceTree = "<group>";
+		};
+		ADBFB7307F000AB1EFC5DCBD /* HeardYouSay */ = {
+			isa = PBXGroup;
+			children = (
+				80D6DACD104DC9D8979ED481 /* Info.plist */,
+				9CDD50DEFB48904BD732BAA2 /* App */,
+				D3D9BCCA1E528A2CFEA9D1AC /* Input */,
+				9DB4CAA9846B26D2000DC76C /* Model */,
+				115490CFB300330ED269EE96 /* Views */,
+			);
+			path = HeardYouSay;
+			sourceTree = "<group>";
+		};
+		BCF74C5F79C7CCA5D7C4023F /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				EDEBC2DDF4BFBE1A1A381EA1 /* HeardYouSayCore */,
+				E871B1A24493664D12B371E2 /* HYSFirebase */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+		C6758138D218206FBC7665DD /* HeardYouSayTests */ = {
+			isa = PBXGroup;
+			children = (
+				C755140A7FFDF73BF0156244 /* FeedBuilderTests.swift */,
+				BBBE329A9EA949807C159772 /* ScriptedSentenceModel.swift */,
+				77509E5B88DF650E3C28F7A5 /* TranscriptSourceTests.swift */,
+				A370EB9A99ADD0611DB681C3 /* WalkthroughModelTests.swift */,
+			);
+			path = HeardYouSayTests;
+			sourceTree = "<group>";
+		};
+		D3D9BCCA1E528A2CFEA9D1AC /* Input */ = {
+			isa = PBXGroup;
+			children = (
+				928A6EB1CEFEA6CC0BCD7A92 /* BridgeClient.swift */,
+				FF41874B191079DB80A79978 /* LiveMicTranscriber.swift */,
+			);
+			path = Input;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		9E6632E734686F7AF24107A6 /* HeardYouSay */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 302F94EBB800C6256C410921 /* Build configuration list for PBXNativeTarget "HeardYouSay" */;
+			buildPhases = (
+				54C1C44EF6131FAFEF8023E9 /* Sources */,
+				6F21F96690218D878D6B27A2 /* Copy Firebase config from outside the repo */,
+				F5DB52718341BE5DC4889B8A /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = HeardYouSay;
+			packageProductDependencies = (
+				E408A3160C1CD4E29DCE71F4 /* HYSCore */,
+				9D8CE43A192FB0EE1CCCBD4E /* HYSTools */,
+				7452F18F3A6FCF9B15CD9172 /* HYSFirebase */,
+			);
+			productName = HeardYouSay;
+			productReference = 2DDABF5ADB4680E4262CFC9F /* HeardYouSay.app */;
+			productType = "com.apple.product-type.application";
+		};
+		B2B1D210E4FADC0C7EB886A7 /* HeardYouSayTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 79C5581965DCDF7B4EE5CE04 /* Build configuration list for PBXNativeTarget "HeardYouSayTests" */;
+			buildPhases = (
+				3233E627158784FCA81BBC00 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				86088921CDF54324786097B9 /* PBXTargetDependency */,
+			);
+			name = HeardYouSayTests;
+			packageProductDependencies = (
+			);
+			productName = HeardYouSayTests;
+			productReference = 06DB12DF57B392F48C3B8BA1 /* HeardYouSayTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		96F8A3EA8C9EBFC03D5729DC /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					9E6632E734686F7AF24107A6 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 1CF4CE017BA4C8E130DA61AD /* Build configuration list for PBXProject "HeardYouSay" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 030E8192557170A57E5597B5;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				8CD5B4691100BFF15400994D /* XCLocalSwiftPackageReference "../HYSFirebase" */,
+				D8A37A0AC27EB8C45A41CAEB /* XCLocalSwiftPackageReference "../HeardYouSayCore" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 91DC585A596B984B4CEDCA01 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				9E6632E734686F7AF24107A6 /* HeardYouSay */,
+				B2B1D210E4FADC0C7EB886A7 /* HeardYouSayTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		6F21F96690218D878D6B27A2 /* Copy Firebase config from outside the repo */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Copy Firebase config from outside the repo";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "if [ -n \"${HYS_FIREBASE_PLIST}\" ] && [ -f \"${HYS_FIREBASE_PLIST}\" ]; then\n  cp \"${HYS_FIREBASE_PLIST}\" \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/GoogleService-Info.plist\"\n  echo \"Firebase config copied into the app bundle\"\nelse\n  rm -f \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/GoogleService-Info.plist\"\n  echo \"No Firebase config (HYS_FIREBASE_PLIST not set): the app runs on the phone's model only\"\nfi\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		3233E627158784FCA81BBC00 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				92530E14B383025FD1B2FFF5 /* FeedBuilderTests.swift in Sources */,
+				FEAF7DDF275FEC4F2B5A9890 /* ScriptedSentenceModel.swift in Sources */,
+				BC0BCD1B65852961F42B0335 /* TranscriptSourceTests.swift in Sources */,
+				A3AC92A3825119140E33F9E9 /* WalkthroughModelTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		54C1C44EF6131FAFEF8023E9 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EAD77E349D5BB0568DD451CC /* AppBoot.swift in Sources */,
+				7BFFF3E27D2A96E7A114CA55 /* BridgeClient.swift in Sources */,
+				242C9A37018010409211A66A /* Bubbles.swift in Sources */,
+				A0738D2AC5C97C29C3B0527D /* FeedBuilder.swift in Sources */,
+				13DF3B21217DC5F594C3CB1E /* HeardYouSayApp.swift in Sources */,
+				39C28561309DE0794E63D677 /* LiveMicTranscriber.swift in Sources */,
+				B6FAFDDF026C639BA848FFF8 /* ParserWiring.swift in Sources */,
+				66644CE34EF5854D9ED83193 /* SheetViews.swift in Sources */,
+				2A3485E569F77ADEF14F568C /* Theme.swift in Sources */,
+				CBB35997865F97B51D06EFA5 /* WalkthroughModel.swift in Sources */,
+				0DD9728C260951C518196E63 /* WalkthroughView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		86088921CDF54324786097B9 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 9E6632E734686F7AF24107A6 /* HeardYouSay */;
+			targetProxy = 7B0FC36023ACC9DFE95C8F0A /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		3C8B47E34BD6B91B16605583 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.retailbox.heardyousay.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/HeardYouSay.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/HeardYouSay";
+			};
+			name = Debug;
+		};
+		5397715BBCE2E3A8AD7CED4E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = NO;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = HeardYouSay/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.retailbox.heardyousay;
+				PRODUCT_NAME = HeardYouSay;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		A57ED8B3432704991BCE2BBF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = NO;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = HeardYouSay/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.retailbox.heardyousay;
+				PRODUCT_NAME = HeardYouSay;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		C018CD42DB85C0D593B5BCBC /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		DB9EF5DFDF93F8E17F3379C3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.retailbox.heardyousay.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/HeardYouSay.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/HeardYouSay";
+			};
+			name = Release;
+		};
+		F0B1B13ED248CB9C4190D60B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		1CF4CE017BA4C8E130DA61AD /* Build configuration list for PBXProject "HeardYouSay" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F0B1B13ED248CB9C4190D60B /* Debug */,
+				C018CD42DB85C0D593B5BCBC /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		302F94EBB800C6256C410921 /* Build configuration list for PBXNativeTarget "HeardYouSay" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A57ED8B3432704991BCE2BBF /* Debug */,
+				5397715BBCE2E3A8AD7CED4E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		79C5581965DCDF7B4EE5CE04 /* Build configuration list for PBXNativeTarget "HeardYouSayTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3C8B47E34BD6B91B16605583 /* Debug */,
+				DB9EF5DFDF93F8E17F3379C3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		8CD5B4691100BFF15400994D /* XCLocalSwiftPackageReference "../HYSFirebase" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../HYSFirebase;
+		};
+		D8A37A0AC27EB8C45A41CAEB /* XCLocalSwiftPackageReference "../HeardYouSayCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../HeardYouSayCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		7452F18F3A6FCF9B15CD9172 /* HYSFirebase */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HYSFirebase;
+		};
+		9D8CE43A192FB0EE1CCCBD4E /* HYSTools */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HYSTools;
+		};
+		E408A3160C1CD4E29DCE71F4 /* HYSCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HYSCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 96F8A3EA8C9EBFC03D5729DC /* Project object */;
+}

@@ -1,0 +1,256 @@
+import Foundation
+import Observation
+import HYSCore
+import HYSTools
+
+enum ListeningState: Equatable, Sendable {
+    case idle
+    /// Connecting to the speech source (the Mac bridge may not be running yet).
+    case waiting
+    case live
+    case ended
+    /// Live listening cannot run here (no on-device English speech model).
+    case unavailable(String)
+    case failed(String)
+}
+
+enum InputMode: String, CaseIterable, Sendable {
+    /// Apple's on-device SpeechTranscriber running on the Mac next to the simulator, over a local WebSocket.
+    case bridge
+    /// The iPhone microphone into SpeechAnalyzer + SpeechTranscriber on the phone.
+    case mic
+
+    var title: String {
+        switch self {
+        case .bridge: "Mac speech bridge"
+        case .mic: "iPhone microphone"
+        }
+    }
+}
+
+/// One finished sentence of the contractor and what the router made of it.
+struct SentenceEntry: Identifiable, Sendable {
+    let id: String
+    let sentence: Sentence
+    var phase: EntryPhase = .parsing
+    var result: SentenceResult?
+    var bubbles: [Bubble] = []
+}
+
+/// One sentence in the log line `HYS-SENTENCE` (counts and flags; no sentence text).
+private struct SentenceLog: Encodable {
+    let id: String
+    let phase: String
+    let source: String
+    let ms: Int
+    let text_sent: Bool
+    let cloud_checked: Bool
+    let needs_check: Bool
+    let lines: Int
+    let asks: Int
+    let device_error: String?
+    let cloud_error: String?
+}
+
+/// The walkthrough on the homeowner's phone: transcript events in, the parser's outcomes out, plus the
+/// counters the screen shows. Sentences are parsed one at a time, in the order they were said.
+@MainActor
+@Observable
+final class WalkthroughModel {
+    static let switchKey = "HYSCheckPricesInCloud"
+
+    /// The homeowner's "Check prices in the cloud" switch (default: Remote Config `cloud_check_every_price`).
+    var checkPricesInCloud: Bool {
+        didSet {
+            flag.value = checkPricesInCloud
+            if persistSwitch { defaults.set(checkPricesInCloud, forKey: Self.switchKey) }
+        }
+    }
+
+    var room = "Guest bath"
+    let contractor = "Contractor A"
+    var inputMode: InputMode = .bridge
+    var bridgeURL = BridgeClient.defaultURL
+    var firebaseConfigured = false
+    private(set) var configProblems: [String] = []
+
+    private(set) var entries: [SentenceEntry] = []
+    private(set) var volatileText = ""
+    private(set) var listening: ListeningState = .idle
+    private(set) var estimate: Estimate
+    /// Checklist questions when the walkthrough ends: required items nobody mentioned.
+    private(set) var closingAsks: [AskNow] = []
+    private(set) var checklist = Checklist.bathroomFallback
+    private(set) var config: HYSConfig
+    private(set) var ledgerSnapshot = CallLedger.Snapshot()
+
+    @ObservationIgnored let ledger: CallLedger
+    @ObservationIgnored private var parser: SentenceParser
+    @ObservationIgnored private let flag: SharedFlag
+    @ObservationIgnored private let online: @Sendable () -> Bool
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private var confirmed: Set<String> = []
+    @ObservationIgnored private var tail: Task<Void, Never>?
+    @ObservationIgnored private var listenTask: Task<Void, Never>?
+    @ObservationIgnored private var counter = 0
+    /// False while the switch follows a new Remote Config default (only the homeowner's own choice is stored).
+    @ObservationIgnored private var persistSwitch = true
+
+    init(config: HYSConfig, models: SentenceModels, ledger: CallLedger, online: @escaping @Sendable () -> Bool, defaults: UserDefaults) {
+        let on = defaults.object(forKey: Self.switchKey) as? Bool ?? config.cloudCheckEveryPrice
+        let flag = SharedFlag(on)
+        self.config = config
+        self.ledger = ledger
+        self.online = online
+        self.defaults = defaults
+        self.flag = flag
+        checkPricesInCloud = on
+        estimate = Estimate(label: "Contractor A")
+        parser = ParserWiring.parser(config: config, models: models, ledger: ledger, checkPrices: { flag.value }, online: online)
+    }
+
+    // MARK: Counters on screen
+
+    var sentencesHeard: Int { entries.count }
+    /// Sentences whose text was sent to a cloud model (the hybrid model's own fallback counts too).
+    var sentencesSent: Int { entries.filter { $0.result?.textSent == true }.count }
+    var heardTotalCents: Int64 { estimate.totals.totalCents }
+
+    // MARK: Configuration
+
+    /// New Remote Config values (or models): later sentences use them. The switch follows the new default unless
+    /// the homeowner (or a launch argument) set it.
+    func apply(config: HYSConfig, models: SentenceModels, problems: [String] = []) {
+        self.config = config
+        configProblems = problems
+        if defaults.object(forKey: Self.switchKey) == nil {
+            persistSwitch = false
+            checkPricesInCloud = config.cloudCheckEveryPrice
+            persistSwitch = true
+        }
+        let flag = self.flag
+        parser = ParserWiring.parser(config: config, models: models, ledger: ledger, checkPrices: { flag.value }, online: online)
+    }
+
+    // MARK: Transcript
+
+    func receive(_ event: TranscriptEvent) {
+        switch event {
+        case .started:
+            listening = .live
+        case let .volatile(t):
+            if listening == .waiting || listening == .idle { listening = .live }
+            volatileText = t
+        case let .final(text, _, _):
+            volatileText = ""
+            let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !t.isEmpty else { return }
+            if listening == .waiting || listening == .idle { listening = .live }
+            counter += 1
+            let s = Sentence(id: "S\(counter)", text: t)
+            entries.append(SentenceEntry(id: s.id, sentence: s))
+            enqueue { model in await model.process(s) }
+        case .ended:
+            listening = .ended
+            volatileText = ""
+            enqueue { model in model.closeWalkthrough() }
+        case let .failed(message):
+            volatileText = ""
+            listening = message == LiveMicTranscriber.unsupportedMessage ? .unavailable(message) : .failed(message)
+        }
+    }
+
+    func startListening() {
+        stopListening()
+        closingAsks = []
+        listening = .waiting
+        let stream: AsyncStream<TranscriptEvent> = switch inputMode {
+        case .bridge: BridgeClient(url: bridgeURL).events()
+        case .mic: LiveMicTranscriber().events()
+        }
+        listenTask = Task { [weak self] in
+            for await e in stream { self?.receive(e) }
+        }
+    }
+
+    func stopListening() {
+        listenTask?.cancel()
+        listenTask = nil
+        if listening == .waiting || listening == .live {
+            receive(.ended)
+        }
+    }
+
+    /// Waits until every sentence received so far has been parsed.
+    func waitUntilIdle() async {
+        while let t = tail {
+            await t.value
+            if tail == t { return }
+        }
+    }
+
+    // MARK: Confirm
+
+    func setConfirmed(_ lineId: String, _ on: Bool) {
+        if on { confirmed.insert(lineId) } else { confirmed.remove(lineId) }
+        rebuild()
+    }
+
+    /// Everything still worth asking before the contractor leaves: the parser's questions and the checklist's.
+    var openQuestions: [AskNow] {
+        estimate.asks + closingAsks
+    }
+
+    // MARK: Internals
+
+    private func enqueue(_ step: @escaping @MainActor (WalkthroughModel) async -> Void) {
+        let prev = tail
+        tail = Task { [weak self] in
+            await prev?.value
+            guard let self else { return }
+            await step(self)
+        }
+    }
+
+    private func process(_ s: Sentence) async {
+        let parser = self.parser
+        let r = await parser.parse(s, checklist: checklist, onDeviceAnswer: { [weak self] early in
+            await self?.update(s.id, early, phase: .checking)
+        })
+        update(s.id, r, phase: .done)
+        if let c = r.checklist { checklist = c }
+    }
+
+    private func update(_ id: String, _ r: SentenceResult, phase: EntryPhase) {
+        guard let i = entries.firstIndex(where: { $0.id == id }) else { return }
+        entries[i].result = r
+        entries[i].phase = phase
+        rebuild()
+        ledgerSnapshot = ledger.snapshot
+        AppLog.line("HYS-SENTENCE", SentenceLog(
+            id: id, phase: phase == .done ? "done" : "checking", source: r.source.label, ms: Int(r.milliseconds), text_sent: r.textSent,
+            cloud_checked: r.cloudChecked, needs_check: r.needsCheck, lines: r.lines.count,
+            asks: r.outcomes.filter { if case .ask = $0 { true } else { false } }.count, device_error: r.deviceError, cloud_error: r.cloudError))
+    }
+
+    private func closeWalkthrough() {
+        var c = checklist
+        c.cover(with: estimate.lines)
+        // Items the contractor did talk about (without a firm price, or as not in his price) were mentioned.
+        let talkedAbout = Set((estimate.asks.map(\.item) + estimate.excluded).compactMap { c.item($0)?.item })
+        closingAsks = c.askNow(lines: estimate.lines).filter { $0.reason == .notCovered && !talkedAbout.contains($0.item) }
+    }
+
+    private func rebuild() {
+        var firstAdded = true
+        for i in entries.indices {
+            guard let r = entries[i].result else { entries[i].bubbles = []; continue }
+            entries[i].bubbles = FeedBuilder.bubbles(for: r, phase: entries[i].phase, firstAdded: firstAdded)
+            if entries[i].bubbles.contains(where: { $0.kind == .added }) { firstAdded = false }
+        }
+        var e = Estimate(label: contractor)
+        for entry in entries { if let r = entry.result { e.apply(r.outcomes) } }
+        for i in e.lines.indices { e.lines[i].checked = confirmed.contains(e.lines[i].id) }
+        estimate = e
+    }
+}

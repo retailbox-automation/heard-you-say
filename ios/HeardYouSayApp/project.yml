@@ -1,0 +1,89 @@
+# XcodeGen spec (xcodegen 2.48): `cd ios/HeardYouSayApp && xcodegen generate` writes HeardYouSay.xcodeproj.
+# The Firebase config is not in the repo: pass HYS_FIREBASE_PLIST=<path to GoogleService-Info.plist> to xcodebuild
+# and the build copies it into the app bundle. Without it the app runs on the phone's model only.
+name: HeardYouSay
+options:
+  bundleIdPrefix: com.retailbox
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "26.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    SWIFT_STRICT_CONCURRENCY: complete
+packages:
+  HeardYouSayCore:
+    path: ../HeardYouSayCore
+  HYSFirebase:
+    path: ../HYSFirebase
+targets:
+  HeardYouSay:
+    type: application
+    platform: iOS
+    sources:
+      - path: HeardYouSay
+    dependencies:
+      - package: HeardYouSayCore
+        product: HYSCore
+      - package: HeardYouSayCore
+        product: HYSTools
+      - package: HYSFirebase
+        product: HYSFirebase
+    info:
+      path: HeardYouSay/Info.plist
+      properties:
+        CFBundleDisplayName: Heard You Say
+        CFBundleShortVersionString: "0.1"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSMicrophoneUsageDescription: Heard You Say listens to the contractor's walkthrough and turns prices into estimate lines with Apple's on-device speech recognition.
+        NSSpeechRecognitionUsageDescription: Speech is recognized on this iPhone to find the prices the contractor says.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.retailbox.heardyousay
+        PRODUCT_NAME: HeardYouSay
+        CODE_SIGN_STYLE: Automatic
+        ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: NO
+    postCompileScripts:
+      - name: Copy Firebase config from outside the repo
+        basedOnDependencyAnalysis: false
+        script: |
+          if [ -n "${HYS_FIREBASE_PLIST}" ] && [ -f "${HYS_FIREBASE_PLIST}" ]; then
+            cp "${HYS_FIREBASE_PLIST}" "${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/GoogleService-Info.plist"
+            echo "Firebase config copied into the app bundle"
+          else
+            rm -f "${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/GoogleService-Info.plist"
+            echo "No Firebase config (HYS_FIREBASE_PLIST not set): the app runs on the phone's model only"
+          fi
+  HeardYouSayTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: HeardYouSayTests
+    dependencies:
+      - target: HeardYouSay
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.retailbox.heardyousay.tests
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/HeardYouSay.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/HeardYouSay"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+schemes:
+  HeardYouSay:
+    build:
+      targets:
+        HeardYouSay: all
+        HeardYouSayTests: [test]
+    test:
+      config: Debug
+      targets:
+        - HeardYouSayTests
+    run:
+      config: Debug

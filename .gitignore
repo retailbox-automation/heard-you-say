@@ -58,3 +58,6 @@ captures/
 # Firebase emulator logs
 firestore-debug.log*
 ui-debug.log*
+
+# Firebase app config is copied into the app bundle at build time from outside the repo
+GoogleService-Info.plist
