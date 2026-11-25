@@ -184,6 +184,18 @@ struct OpenItemTests {
         }
     }
 
+    @Test func aCloudQuestionAboutASentenceThatAlsoGaveALineIsNotASecondItem() {
+        // Live run 25.11 08:12Z: "Demo and Holloway, 1100." → line "Holloway $1,100" + cloud question "demo — $1,100 — is that
+        // right?"; the question is about that same line, not about another piece of work.
+        var e = Estimate(label: "Contractor B")
+        var holloway = line("Holloway", 1100, checked: true)
+        holloway.sentenceId = "S16"
+        e.lines = [holloway]
+        e.asks = [AskNow(item: "demo", question: "Demo: $1,100 — is that right?", reason: .cloudDisagrees, sentenceId: "S16"),
+                  AskNow(item: "vanity", question: "Vanity: $4,200 or $450?", reason: .cloudDisagrees, sentenceId: "S17")]
+        #expect(e.cloudBid().open?.map(\.item) == ["vanity"])
+    }
+
     @Test func aBidWithNothingOpenHasNoOpenKey() throws {
         var e = Estimate(label: "Contractor A")
         e.lines = [line("vanity", 4200, checked: true)]

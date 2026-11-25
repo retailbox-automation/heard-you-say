@@ -187,7 +187,12 @@ public struct Estimate: Sendable, Equatable {
             order.append(key)
             byKey[key] = OpenItem(id: "open-\(order.count)", item: name.trimmingCharacters(in: .whitespaces), status: status)
         }
-        for a in asks where Self.notPricedReasons.contains(a.reason) { add(a.item, .notPriced) }
+        // A cloud question about a sentence that also gave a line is about that line, not another piece of work.
+        let sentencesWithLines = Set(lines.map(\.sentenceId))
+        for a in asks where Self.notPricedReasons.contains(a.reason) {
+            if a.reason == .cloudDisagrees, let s = a.sentenceId, sentencesWithLines.contains(s) { continue }
+            add(a.item, .notPriced)
+        }
         for x in excluded { add(x, .excluded) }
         return order.compactMap { byKey[$0] }
     }
