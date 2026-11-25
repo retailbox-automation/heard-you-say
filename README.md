@@ -18,10 +18,10 @@ There are many "voice to estimate" apps for contractors. This one sits on the ot
 | Contractor confirms the list | iPhone | No model. Only confirmed lines can leave the phone. |
 | Evening: compare two bids, draft a confirmation email | Cloud (`ONLY_IN_CLOUD`) | Gemini matches line ids of bid A and bid B and writes the email with placeholders (`{{L1}}`, `{{TOTAL}}`); every amount in the table and in the email is filled in by code from the bids. Only the pairing of line ids is cached in Firestore; the table is rebuilt from the bids on every read. |
 
-### What leaves the phone
+### Data flow
 
-- [TBD: one line on sentence text and the cloud switch, after the owner's decision.]
-- Audio: on an iPhone the app hands microphone buffers to Apple's on-device `SpeechAnalyzer` and to nothing else in this code; the parser works on the recognized text. In the simulator the recognized text comes from the Mac speech bridge (`mac/hys-bridge`). [TBD: audit of audio handling on the device.]
+- With "Check prices in the cloud" on (the default), the text of each sentence that contains a number is read again by Gemini through Firebase AI Logic.
+- Audio: on an iPhone the app hands microphone buffers to Apple's on-device `SpeechAnalyzer` and to nothing else in this code; the parser works on the recognized text. In the simulator the recognized text comes from the Mac speech bridge (`mac/hys-bridge`).
 - `CloudLine` is the only shape a line has in the evening comparison: item, scope, unit, price, quantity, totals — no sentence text, no sentence id. Tests on both sides (Swift and TypeScript) fail if anything else rides along, and the Firestore rules refuse unknown fields.
 
 ## Repository
