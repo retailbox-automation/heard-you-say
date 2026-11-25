@@ -31,6 +31,10 @@ struct LaunchOptions {
     var eveningDemo: Bool
     /// Development: on the comparison, scroll to the questions after a moment (screenshots).
     var compareTour: Bool
+    /// Development: log each sentence's bubbles; at the end of a walkthrough write its counters to Firestore with and
+    /// without the App Check header (the second must be refused while App Check is enforced).
+    var logOutcomes: Bool
+    var firestoreCheck: Bool
 
     init(defaults: UserDefaults = .standard, env: [String: String] = ProcessInfo.processInfo.environment) {
         let url = env["HYS_BRIDGE_URL"] ?? defaults.string(forKey: "HYSBridgeURL")
@@ -46,6 +50,8 @@ struct LaunchOptions {
         autoConfirm = env["HYS_AUTOCONFIRM"] == "1" || defaults.bool(forKey: "HYSAutoConfirm")
         eveningDemo = env["HYS_EVENING_DEMO"] == "1" || defaults.bool(forKey: "HYSEveningDemo")
         compareTour = defaults.bool(forKey: "HYSCompareTour")
+        logOutcomes = defaults.bool(forKey: "HYSLogOutcomes")
+        firestoreCheck = defaults.bool(forKey: "HYSFirestoreCheck")
     }
 }
 
@@ -85,6 +91,15 @@ enum AppBoot {
         model.inputMode = options.inputMode
         model.autoConfirm = options.autoConfirm
         model.eveningDemo = options.eveningDemo
+        model.logOutcomes = options.logOutcomes
+        if useFirebase && options.firestoreCheck {
+            model.runLogger = { meta in
+                let with = await FirestoreRunLog.write(meta)
+                let without = await FirestoreRunLog.write(meta, withAppCheck: false)
+                AppLog.line("HYS-FIRESTORE", ["with_app_check": "\(with.status)", "with_detail": with.detail,
+                                              "without_app_check": "\(without.status)", "without_detail": without.detail])
+            }
+        }
         if useFirebase { model.pairing = CountingPairing(inner: FirebasePairingModel(modelName: config.compareModel), ledger: model.ledger) }
         AppLog.line("HYS-BOOT", ["firebase": useFirebase ? "configured" : "absent", "input": options.inputMode.rawValue,
                                  "check_prices_in_cloud": model.checkPricesInCloud ? "on" : "off"])

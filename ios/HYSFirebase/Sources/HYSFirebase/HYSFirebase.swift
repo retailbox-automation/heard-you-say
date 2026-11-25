@@ -162,3 +162,81 @@ public func signInAnonymously() async throws -> String {
     if let u = Auth.auth().currentUser { return u.uid }
     return try await Auth.auth().signInAnonymously().user.uid
 }
+
+/// Walkthrough counters for Firestore `runs/{uuid}` (write-only; no text, no amounts). Field names follow the
+/// rules' `validRun` and web/core `RunMeta`.
+public struct RunMeta: Sendable, Equatable {
+    public var createdAt: Int64
+    public var sentencesOnDevice: Int
+    public var sentencesToCloud: Int
+    public var linesHeard: Int
+    public var linesConfirmed: Int
+    public var cloudCalls: Int
+    public var deviceMsP50: Double?
+    public var model: String
+    public var parseMode: String
+
+    public init(createdAt: Int64, sentencesOnDevice: Int, sentencesToCloud: Int, linesHeard: Int, linesConfirmed: Int, cloudCalls: Int,
+                deviceMsP50: Double?, model: String, parseMode: String) {
+        self.createdAt = createdAt
+        self.sentencesOnDevice = sentencesOnDevice
+        self.sentencesToCloud = sentencesToCloud
+        self.linesHeard = linesHeard
+        self.linesConfirmed = linesConfirmed
+        self.cloudCalls = cloudCalls
+        self.deviceMsP50 = deviceMsP50
+        self.model = model
+        self.parseMode = parseMode
+    }
+}
+
+/// Writes walkthrough counters to Firestore over REST, with the App Check token (Firestore enforces App Check).
+public enum FirestoreRunLog {
+    /// Lower-case UUID, as the rules' `isUuid` requires.
+    public static func newRunId() -> String { UUID().uuidString.lowercased() }
+
+    /// The REST document: integers as `integerValue` strings, the median as `doubleValue`.
+    public static func document(_ m: RunMeta) -> [String: Any] {
+        var f: [String: [String: String]] = [
+            "created_at": ["integerValue": String(m.createdAt)],
+            "sentences_on_device": ["integerValue": String(m.sentencesOnDevice)],
+            "sentences_to_cloud": ["integerValue": String(m.sentencesToCloud)],
+            "lines_heard": ["integerValue": String(m.linesHeard)],
+            "lines_confirmed": ["integerValue": String(m.linesConfirmed)],
+            "cloud_calls": ["integerValue": String(m.cloudCalls)],
+            "model": ["stringValue": m.model],
+            "parse_mode": ["stringValue": m.parseMode],
+        ]
+        if let p = m.deviceMsP50 { f["device_ms_p50"] = ["doubleValue": String(p)] }
+        return ["fields": f]
+    }
+
+    /// Creates `runs/{newRunId}`. `withAppCheck: false` sends the same request without the App Check header (a control:
+    /// with Firestore App Check enforced it must be refused). Returns the HTTP status (0 when no request was made).
+    public static func write(_ m: RunMeta, withAppCheck: Bool = true) async -> (status: Int, detail: String) {
+        guard let app = FirebaseApp.app(), let project = app.options.projectID, let key = app.options.apiKey else { return (0, "Firebase not configured") }
+        var c = URLComponents(string: "https://firestore.googleapis.com/v1/projects/\(project)/databases/(default)/documents/runs")!
+        c.queryItems = [URLQueryItem(name: "documentId", value: newRunId()), URLQueryItem(name: "key", value: key)]
+        var req = URLRequest(url: c.url!)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if let bundle = Bundle.main.bundleIdentifier { req.setValue(bundle, forHTTPHeaderField: "X-Ios-Bundle-Identifier") }
+        if withAppCheck {
+            do {
+                let t = try await AppCheck.appCheck().token(forcingRefresh: false)
+                req.setValue(t.token, forHTTPHeaderField: "X-Firebase-AppCheck")
+            } catch {
+                return (0, "App Check token: \(error.localizedDescription)")
+            }
+        }
+        req.httpBody = try? JSONSerialization.data(withJSONObject: document(m))
+        do {
+            let (data, resp) = try await URLSession(configuration: .ephemeral).data(for: req)
+            let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            let detail = status == 200 ? "created" : String(decoding: data.prefix(300), as: UTF8.self)
+            return (status, detail)
+        } catch {
+            return (0, error.localizedDescription)
+        }
+    }
+}

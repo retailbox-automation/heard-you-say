@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import HYSCore
+import HYSFirebase
 import HYSTools
 
 enum ListeningState: Equatable, Sendable {
@@ -35,6 +36,16 @@ struct SentenceEntry: Identifiable, Sendable {
     var phase: EntryPhase = .parsing
     var result: SentenceResult?
     var bubbles: [Bubble] = []
+}
+
+/// Development log line `HYS-OUTCOME`: what the screen showed for one sentence.
+private struct OutcomeLog: Encodable {
+    let id: String
+    let heard: String
+    let source: String
+    let needs_check: Bool
+    let bubbles: [String]
+    let heard_so_far: String
 }
 
 /// One sentence in the log line `HYS-SENTENCE` (counts and flags; no sentence text).
@@ -105,6 +116,10 @@ final class WalkthroughModel {
     /// Development launch options: confirm every heard line, and run A → B → compare by itself.
     @ObservationIgnored var autoConfirm = false
     @ObservationIgnored var eveningDemo = false
+    /// Development: log each sentence's bubbles (with the heard text) to the console, for checking a run against its script.
+    @ObservationIgnored var logOutcomes = false
+    /// Called with the walkthrough's counters when it ends (Firestore `runs/{uuid}`; nil = nothing is written).
+    @ObservationIgnored var runLogger: (@Sendable (RunMeta) async -> Void)?
 
     init(config: HYSConfig, models: SentenceModels, ledger: CallLedger, online: @escaping @Sendable () -> Bool, defaults: UserDefaults) {
         // A launch argument (`-HYSCheckPricesInCloud NO`) arrives as a string; `bool(forKey:)` reads both forms.
@@ -272,6 +287,10 @@ final class WalkthroughModel {
         entries[i].phase = phase
         rebuild()
         ledgerSnapshot = ledger.snapshot
+        if logOutcomes, phase == .done {
+            AppLog.line("HYS-OUTCOME", OutcomeLog(id: id, heard: entries[i].sentence.text, source: r.source.label, needs_check: r.needsCheck,
+                                                  bubbles: entries[i].bubbles.map(\.text), heard_so_far: Money.format(cents: heardTotalCents)))
+        }
         AppLog.line("HYS-SENTENCE", SentenceLog(
             id: id, phase: phase == .done ? "done" : "checking", source: r.source.label, ms: Int(r.milliseconds), text_sent: r.textSent,
             cloud_checked: r.cloudChecked, needs_check: r.needsCheck, lines: r.lines.count,
@@ -297,6 +316,19 @@ final class WalkthroughModel {
         // Items the contractor did talk about (without a firm price, or as not in his price) were mentioned.
         let talkedAbout = Set((estimate.asks.map(\.item) + estimate.excluded).compactMap { c.item($0)?.item })
         closingAsks = c.askNow(lines: estimate.lines).filter { $0.reason == .notCovered && !talkedAbout.contains($0.item) }
+        if logOutcomes, let closing = FeedBuilder.closingText(closingAsks) {
+            AppLog.line("HYS-OUTCOME", OutcomeLog(id: "end", heard: "", source: "checklist", needs_check: false, bubbles: [closing],
+                                                  heard_so_far: Money.format(cents: heardTotalCents)))
+        }
+        if let runLogger {
+            let times = entries.compactMap { $0.result?.milliseconds }.sorted()
+            let meta = RunMeta(createdAt: Int64(Date().timeIntervalSince1970 * 1000), sentencesOnDevice: sentencesHeard,
+                               sentencesToCloud: sentencesSent, linesHeard: estimate.lines.count,
+                               linesConfirmed: estimate.lines.filter(\.checked).count, cloudCalls: ledger.snapshot.cloud,
+                               deviceMsP50: times.isEmpty ? nil : times[times.count / 2], model: config.cloudModel,
+                               parseMode: config.parseMode.rawValue)
+            Task { await runLogger(meta) }
+        }
     }
 
     private func rebuild() {

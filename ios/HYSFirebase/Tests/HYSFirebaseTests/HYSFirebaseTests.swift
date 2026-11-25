@@ -38,6 +38,26 @@ struct HYSFirebaseTests {
         #expect(o.apiKey == "k")
     }
 
+    @Test func runMetadataHasExactlyTheFieldsAndTypesTheRulesAllow() throws {
+        let m = RunMeta(createdAt: 1_764_000_000_000, sentencesOnDevice: 12, sentencesToCloud: 0, linesHeard: 7, linesConfirmed: 0,
+                        cloudCalls: 0, deviceMsP50: 2350.5, model: "gemini-3.5-flash-lite", parseMode: "tools_span")
+        let fields = try #require(FirestoreRunLog.document(m)["fields"] as? [String: [String: String]])
+        #expect(Set(fields.keys) == ["created_at", "sentences_on_device", "sentences_to_cloud", "lines_heard", "lines_confirmed",
+                                     "cloud_calls", "device_ms_p50", "model", "parse_mode"])
+        #expect(fields["created_at"] == ["integerValue": "1764000000000"])
+        #expect(fields["sentences_on_device"] == ["integerValue": "12"])
+        #expect(fields["device_ms_p50"] == ["doubleValue": "2350.5"])
+        #expect(fields["parse_mode"] == ["stringValue": "tools_span"])
+        let noP50 = RunMeta(createdAt: 1, sentencesOnDevice: 0, sentencesToCloud: 0, linesHeard: 0, linesConfirmed: 0, cloudCalls: 0,
+                            deviceMsP50: nil, model: "m", parseMode: "tools_span")
+        #expect((FirestoreRunLog.document(noP50)["fields"] as? [String: Any])?["device_ms_p50"] == nil)
+    }
+
+    @Test func runIdsAreLowercaseUuidsAsTheRulesRequire() {
+        let id = FirestoreRunLog.newRunId()
+        #expect(id.wholeMatch(of: /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/) != nil)
+    }
+
     @Test func thePairingCallAsksForTheSameResponseSchemaAsTheWebCore() throws {
         let fixtureURL = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()  // HYSFirebase
