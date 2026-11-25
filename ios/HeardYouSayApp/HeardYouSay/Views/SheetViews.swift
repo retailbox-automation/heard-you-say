@@ -54,6 +54,7 @@ struct ConfirmView: View {
 /// The homeowner's switch, the input, and what was sent where.
 struct SettingsView: View {
     @Bindable var model: WalkthroughModel
+    var onCompare: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -82,11 +83,31 @@ struct SettingsView: View {
                         }
                     }
                 }
+                Section {
+                    if model.earlierWalkthroughs.isEmpty {
+                        Button("Start \(WalkthroughModel.contractorLabel(1))'s walkthrough") {
+                            Task {
+                                await model.startNextContractor()
+                                dismiss()
+                            }
+                        }
+                    } else {
+                        Button("Compare with \(model.contractor)") { onCompare() }
+                            .disabled(model.compareBids == nil)
+                    }
+                } header: {
+                    Text("Evening")
+                } footer: {
+                    Text(model.earlierWalkthroughs.isEmpty
+                         ? "Keeps \(model.contractor)'s walkthrough on this phone and starts the next contractor's."
+                         : "Only confirmed lines are compared. Item names and units go to the cloud model; amounts stay with your lines.")
+                }
                 Section("Model calls in this walkthrough") {
                     LabeledContent("Sentence text sent", value: "\(model.sentencesSent) of \(model.sentencesHeard)")
                     LabeledContent("Cloud checks (Gemini)", value: "\(model.ledgerSnapshot.cloud)")
                     LabeledContent("Hybrid first pass", value: "\(model.ledgerSnapshot.hybrid)")
                     LabeledContent("On-device only", value: "\(model.ledgerSnapshot.local)")
+                    LabeledContent("Evening matching (Gemini)", value: "\(model.ledgerSnapshot.pairing)")
                 }
                 Section("About") {
                     LabeledContent("On the phone", value: "Apple Foundation Models")

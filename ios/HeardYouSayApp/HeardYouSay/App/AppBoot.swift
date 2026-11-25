@@ -26,6 +26,9 @@ struct LaunchOptions {
     var autoStart: Bool
     /// "confirm" or "settings": open that sheet at launch (screenshots).
     var sheet: String?
+    /// Development: confirm every heard line, and run contractor A → contractor B → comparison by itself.
+    var autoConfirm: Bool
+    var eveningDemo: Bool
 
     init(defaults: UserDefaults = .standard, env: [String: String] = ProcessInfo.processInfo.environment) {
         let url = env["HYS_BRIDGE_URL"] ?? defaults.string(forKey: "HYSBridgeURL")
@@ -38,6 +41,8 @@ struct LaunchOptions {
         inputMode = (env["HYS_INPUT"] ?? defaults.string(forKey: "HYSInput")).flatMap(InputMode.init(rawValue:)) ?? fallback
         autoStart = env["HYS_AUTOSTART"] == "1" || defaults.bool(forKey: "HYSAutoStart")
         sheet = env["HYS_SHEET"] ?? defaults.string(forKey: "HYSSheet")
+        autoConfirm = env["HYS_AUTOCONFIRM"] == "1" || defaults.bool(forKey: "HYSAutoConfirm")
+        eveningDemo = env["HYS_EVENING_DEMO"] == "1" || defaults.bool(forKey: "HYSEveningDemo")
     }
 }
 
@@ -75,6 +80,9 @@ enum AppBoot {
         model.firebaseConfigured = useFirebase
         model.bridgeURL = options.bridgeURL
         model.inputMode = options.inputMode
+        model.autoConfirm = options.autoConfirm
+        model.eveningDemo = options.eveningDemo
+        if useFirebase { model.pairing = CountingPairing(inner: FirebasePairingModel(modelName: config.compareModel), ledger: model.ledger) }
         AppLog.line("HYS-BOOT", ["firebase": useFirebase ? "configured" : "absent", "input": options.inputMode.rawValue,
                                  "check_prices_in_cloud": model.checkPricesInCloud ? "on" : "off"])
         if useFirebase {
@@ -87,6 +95,7 @@ enum AppBoot {
                 }
                 let (c, problems) = await fetchConfig()
                 model.apply(config: c, models: firebaseModels(c), problems: problems)
+                model.pairing = CountingPairing(inner: FirebasePairingModel(modelName: c.compareModel), ledger: model.ledger)
                 AppLog.line("HYS-CONFIG", ["parse_mode": c.parseMode.rawValue, "cloud_enabled": "\(c.cloudEnabled)",
                                            "cloud_check_every_price": "\(c.cloudCheckEveryPrice)", "problems": problems.joined(separator: ",")])
             }

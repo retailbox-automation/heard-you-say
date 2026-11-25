@@ -5,6 +5,7 @@ import HYSCore
 struct WalkthroughView: View {
     @Bindable var model: WalkthroughModel
     @State private var sheet: Sheet?
+    @State private var showCompare = false
 
     enum Sheet: String, Identifiable {
         case confirm, settings
@@ -27,8 +28,23 @@ struct WalkthroughView: View {
         .sheet(item: $sheet) { s in
             switch s {
             case .confirm: ConfirmView(model: model)
-            case .settings: SettingsView(model: model)
+            case .settings: SettingsView(model: model, onCompare: openCompare)
             }
+        }
+        .fullScreenCover(isPresented: $showCompare) { CompareView(walkthrough: model) }
+        .onChange(of: model.compareRequested) { _, now in
+            if now { openCompare() }
+        }
+    }
+
+    /// Opens the evening comparison after any open sheet has gone away.
+    private func openCompare() {
+        model.compareRequested = false
+        let wait = sheet != nil
+        sheet = nil
+        Task {
+            if wait { try? await Task.sleep(for: .milliseconds(450)) }
+            showCompare = true
         }
     }
 

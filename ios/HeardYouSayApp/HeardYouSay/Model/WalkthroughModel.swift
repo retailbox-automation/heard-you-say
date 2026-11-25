@@ -68,7 +68,12 @@ final class WalkthroughModel {
     }
 
     var room = "Guest bath"
-    let contractor = "Contractor A"
+    /// "Contractor A" for the first walkthrough, "Contractor B" for the second (the evening comparison).
+    private(set) var contractor = WalkthroughModel.contractorLabel(0)
+    /// Earlier walkthroughs of this job, kept in memory only (nothing is stored on disk or in Firestore yet).
+    private(set) var earlierWalkthroughs: [Estimate] = []
+    /// The view opens the comparison when this turns true (evening demo launch option).
+    var compareRequested = false
     var inputMode: InputMode = .bridge
     var bridgeURL = BridgeClient.defaultURL
     var firebaseConfigured = false
@@ -95,6 +100,11 @@ final class WalkthroughModel {
     @ObservationIgnored private var counter = 0
     /// False while the switch follows a new Remote Config default (only the homeowner's own choice is stored).
     @ObservationIgnored private var persistSwitch = true
+    /// Evening pairing model (Firebase AI Logic, Gemini only); nil without Firebase.
+    @ObservationIgnored var pairing: (any PairingModel)?
+    /// Development launch options: confirm every heard line, and run A → B → compare by itself.
+    @ObservationIgnored var autoConfirm = false
+    @ObservationIgnored var eveningDemo = false
 
     init(config: HYSConfig, models: SentenceModels, ledger: CallLedger, online: @escaping @Sendable () -> Bool, defaults: UserDefaults) {
         // A launch argument (`-HYSCheckPricesInCloud NO`) arrives as a string; `bool(forKey:)` reads both forms.
@@ -154,7 +164,10 @@ final class WalkthroughModel {
         case .ended:
             listening = .ended
             volatileText = ""
-            enqueue { model in model.closeWalkthrough() }
+            enqueue { model in
+                model.closeWalkthrough()
+                if model.eveningDemo { model.advanceEveningDemo() }
+            }
         case let .failed(message):
             volatileText = ""
             listening = message == LiveMicTranscriber.unsupportedMessage ? .unavailable(message) : .failed(message)
@@ -189,6 +202,37 @@ final class WalkthroughModel {
             if tail == t { return }
         }
     }
+
+    // MARK: Evening
+
+    static func contractorLabel(_ index: Int) -> String {
+        "Contractor \(Character(UnicodeScalar(UInt8(65 + min(index, 25)))))"
+    }
+
+    /// Keeps this contractor's walkthrough (in memory) and starts a fresh one for the next contractor.
+    func startNextContractor() async {
+        stopListening()
+        await waitUntilIdle()
+        earlierWalkthroughs.append(estimate)
+        contractor = Self.contractorLabel(earlierWalkthroughs.count)
+        entries = []
+        volatileText = ""
+        closingAsks = []
+        checklist = .bathroomFallback
+        confirmed = []
+        listening = .idle
+        rebuild()
+    }
+
+    /// The first contractor's confirmed lines against this contractor's: what the evening comparison uses. Only
+    /// item names and units reach the cloud model; every amount stays with the lines.
+    var compareBids: (a: CloudBid, b: CloudBid)? {
+        guard let first = earlierWalkthroughs.first else { return nil }
+        return (first.cloudBid(), estimate.cloudBid())
+    }
+
+    /// May the evening comparison call the cloud now (Remote Config kill switch and network)?
+    var cloudReachable: Bool { config.cloudEnabled && online() }
 
     // MARK: Confirm
 
@@ -234,6 +278,19 @@ final class WalkthroughModel {
             asks: r.outcomes.filter { if case .ask = $0 { true } else { false } }.count, device_error: r.deviceError, cloud_error: r.cloudError))
     }
 
+    /// Evening demo: after the first walkthrough ends, the second starts; after the second, the comparison opens.
+    /// Runs outside the sentence queue: `startNextContractor` waits for that queue to drain.
+    private func advanceEveningDemo() {
+        if earlierWalkthroughs.isEmpty {
+            Task { [weak self] in
+                await self?.startNextContractor()
+                self?.startListening()
+            }
+        } else {
+            compareRequested = true
+        }
+    }
+
     private func closeWalkthrough() {
         var c = checklist
         c.cover(with: estimate.lines)
@@ -251,7 +308,7 @@ final class WalkthroughModel {
         }
         var e = Estimate(label: contractor)
         for entry in entries { if let r = entry.result { e.apply(r.outcomes) } }
-        for i in e.lines.indices { e.lines[i].checked = confirmed.contains(e.lines[i].id) }
+        for i in e.lines.indices { e.lines[i].checked = autoConfirm || confirmed.contains(e.lines[i].id) }
         estimate = e
     }
 }
