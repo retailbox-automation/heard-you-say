@@ -1,0 +1,217 @@
+{
+  "about": "Questions for one contractor from the rows of an evening comparison. Both web/core (questions.ts) and Swift (HYSCore CompareQuestions) run these cases. Rules: a line only the other contractor has → '<Item> — is it included?'; a line this contractor named without an amount → '<Item> — how much?'; the single biggest difference between two amounts (first row on a tie, none when all equal), asked of the higher side → '<Item> — why $X more?'. Order: included, how much, why more; rows in order.",
+  "cases": [
+    {
+      "name": "screen A of the evening: two gaps at B and one big difference",
+      "comparison": {
+        "label_a": "Contractor A",
+        "label_b": "Contractor B",
+        "rows": [
+          {
+            "item": "vanity + top, installed",
+            "bid_a": 4200,
+            "bid_b": 3650,
+            "missing_in": null
+          },
+          {
+            "item": "toilet, new, installed",
+            "bid_a": 650,
+            "bid_b": 580,
+            "missing_in": null
+          },
+          {
+            "item": "tile",
+            "bid_a": 2400,
+            "bid_b": null,
+            "missing_in": null
+          },
+          {
+            "item": "demo + haul-away",
+            "bid_a": 1200,
+            "bid_b": 900,
+            "missing_in": null
+          },
+          {
+            "item": "permit",
+            "bid_a": 350,
+            "bid_b": null,
+            "missing_in": "B"
+          },
+          {
+            "item": "shower glass door",
+            "bid_a": 2900,
+            "bid_b": 4600,
+            "missing_in": null
+          }
+        ],
+        "total_a": 11700,
+        "total_b": 9730,
+        "unpriced_a": 0,
+        "unpriced_b": 1
+      },
+      "biggest": {
+        "row": 5,
+        "higher": "B",
+        "cents": 170000
+      },
+      "questions": {
+        "A": [],
+        "B": [
+          "Permit — is it included?",
+          "Tile — how much?",
+          "Shower glass door — why $1,700 more?"
+        ]
+      }
+    },
+    {
+      "name": "compare.json good pairs: a line on each side only, tie for the biggest difference goes to the first row",
+      "comparison": {
+        "label_a": "Contractor A",
+        "label_b": "Contractor B",
+        "rows": [
+          {
+            "item": "vanity",
+            "bid_a": 4200,
+            "bid_b": 3900,
+            "missing_in": null
+          },
+          {
+            "item": "tile",
+            "bid_a": 1062.5,
+            "bid_b": 1190,
+            "missing_in": null
+          },
+          {
+            "item": "demo",
+            "bid_a": 1800,
+            "bid_b": 1500,
+            "missing_in": null
+          },
+          {
+            "item": "permit",
+            "bid_a": 350,
+            "bid_b": null,
+            "missing_in": "B"
+          },
+          {
+            "item": "toilet",
+            "bid_a": 650,
+            "bid_b": 600,
+            "missing_in": null
+          },
+          {
+            "item": "glass shower door",
+            "bid_a": null,
+            "bid_b": 1100,
+            "missing_in": "A"
+          }
+        ],
+        "total_a": 8062.5,
+        "total_b": 8290,
+        "unpriced_a": 0,
+        "unpriced_b": 0
+      },
+      "biggest": {
+        "row": 0,
+        "higher": "A",
+        "cents": 30000
+      },
+      "questions": {
+        "A": [
+          "Glass shower door — is it included?",
+          "Vanity — why $300 more?"
+        ],
+        "B": [
+          "Permit — is it included?"
+        ]
+      }
+    },
+    {
+      "name": "a difference with cents; equal amounts are not a difference",
+      "comparison": {
+        "label_a": "Contractor A",
+        "label_b": "Contractor B",
+        "rows": [
+          {
+            "item": "tile",
+            "bid_a": 1062.5,
+            "bid_b": 1190,
+            "missing_in": null
+          },
+          {
+            "item": "toilet",
+            "bid_a": 650,
+            "bid_b": 650,
+            "missing_in": null
+          }
+        ],
+        "total_a": 1712.5,
+        "total_b": 1840,
+        "unpriced_a": 0,
+        "unpriced_b": 0
+      },
+      "biggest": {
+        "row": 0,
+        "higher": "B",
+        "cents": 12750
+      },
+      "questions": {
+        "A": [],
+        "B": [
+          "Tile — why $127.50 more?"
+        ]
+      }
+    },
+    {
+      "name": "no difference at all; a line neither side priced is asked on both sides",
+      "comparison": {
+        "label_a": "Contractor A",
+        "label_b": "Contractor B",
+        "rows": [
+          {
+            "item": "vanity",
+            "bid_a": 4200,
+            "bid_b": 4200,
+            "missing_in": null
+          },
+          {
+            "item": "baseboard",
+            "bid_a": null,
+            "bid_b": null,
+            "missing_in": null
+          }
+        ],
+        "total_a": 4200,
+        "total_b": 4200,
+        "unpriced_a": 1,
+        "unpriced_b": 1
+      },
+      "biggest": null,
+      "questions": {
+        "A": [
+          "Baseboard — how much?"
+        ],
+        "B": [
+          "Baseboard — how much?"
+        ]
+      }
+    },
+    {
+      "name": "nothing to compare",
+      "comparison": {
+        "label_a": "Contractor A",
+        "label_b": "Contractor B",
+        "rows": [],
+        "total_a": 0,
+        "total_b": 0,
+        "unpriced_a": 0,
+        "unpriced_b": 0
+      },
+      "biggest": null,
+      "questions": {
+        "A": [],
+        "B": []
+      }
+    }
+  ]
+}
