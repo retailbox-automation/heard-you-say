@@ -35,6 +35,10 @@ struct LaunchOptions {
     /// without the App Check header (the second must be refused while App Check is enforced).
     var logOutcomes: Bool
     var firestoreCheck: Bool
+    /// Development: evening tour (confirm list and settings shown after the first walkthrough) and the cloud price
+    /// check setting for the second contractor (`-HYSCheckPricesInCloudB YES|NO`).
+    var eveningTour: Bool
+    var secondContractorChecksPrices: Bool?
 
     init(defaults: UserDefaults = .standard, env: [String: String] = ProcessInfo.processInfo.environment) {
         let url = env["HYS_BRIDGE_URL"] ?? defaults.string(forKey: "HYSBridgeURL")
@@ -51,6 +55,8 @@ struct LaunchOptions {
         eveningDemo = env["HYS_EVENING_DEMO"] == "1" || defaults.bool(forKey: "HYSEveningDemo")
         compareTour = defaults.bool(forKey: "HYSCompareTour")
         logOutcomes = defaults.bool(forKey: "HYSLogOutcomes")
+        eveningTour = defaults.bool(forKey: "HYSEveningTour")
+        secondContractorChecksPrices = defaults.object(forKey: "HYSCheckPricesInCloudB") == nil ? nil : defaults.bool(forKey: "HYSCheckPricesInCloudB")
         firestoreCheck = defaults.bool(forKey: "HYSFirestoreCheck")
     }
 }
@@ -92,6 +98,8 @@ enum AppBoot {
         model.autoConfirm = options.autoConfirm
         model.eveningDemo = options.eveningDemo
         model.logOutcomes = options.logOutcomes
+        model.eveningTour = options.eveningTour
+        model.secondContractorChecksPrices = options.secondContractorChecksPrices
         if useFirebase && options.firestoreCheck {
             model.runLogger = { meta in
                 let with = await FirestoreRunLog.write(meta)

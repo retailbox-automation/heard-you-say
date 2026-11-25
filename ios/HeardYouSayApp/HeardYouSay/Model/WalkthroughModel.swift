@@ -85,6 +85,8 @@ final class WalkthroughModel {
     private(set) var earlierWalkthroughs: [Estimate] = []
     /// The view opens the comparison when this turns true (evening demo launch option).
     var compareRequested = false
+    /// The view opens this sheet ("confirm", "settings") or closes any when nil (evening tour launch option).
+    var requestedSheet: String?
     var inputMode: InputMode = .bridge
     var bridgeURL = BridgeClient.defaultURL
     var firebaseConfigured = false
@@ -116,6 +118,10 @@ final class WalkthroughModel {
     /// Development launch options: confirm every heard line, and run A → B → compare by itself.
     @ObservationIgnored var autoConfirm = false
     @ObservationIgnored var eveningDemo = false
+    /// Evening demo: show the confirm list and the settings after the first walkthrough (screenshots), and the
+    /// cloud price check setting for the second contractor's walkthrough (nil = keep the switch as it is).
+    @ObservationIgnored var eveningTour = false
+    @ObservationIgnored var secondContractorChecksPrices: Bool?
     /// Development: log each sentence's bubbles (with the heard text) to the console, for checking a run against its script.
     @ObservationIgnored var logOutcomes = false
     /// Called with the walkthrough's counters when it ends (Firestore `runs/{uuid}`; nil = nothing is written).
@@ -302,8 +308,18 @@ final class WalkthroughModel {
     private func advanceEveningDemo() {
         if earlierWalkthroughs.isEmpty {
             Task { [weak self] in
-                await self?.startNextContractor()
-                self?.startListening()
+                guard let self else { return }
+                if self.eveningTour {
+                    for sheet in ["confirm", "settings"] {
+                        self.requestedSheet = sheet
+                        try? await Task.sleep(for: .seconds(7))
+                    }
+                    self.requestedSheet = nil
+                    try? await Task.sleep(for: .seconds(1.5))
+                }
+                await self.startNextContractor()
+                if let on = self.secondContractorChecksPrices { self.checkPricesInCloud = on }
+                self.startListening()
             }
         } else {
             compareRequested = true

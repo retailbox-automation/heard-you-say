@@ -35,6 +35,9 @@ struct WalkthroughView: View {
         .onChange(of: model.compareRequested) { _, now in
             if now { openCompare() }
         }
+        .onChange(of: model.requestedSheet) { _, name in
+            sheet = name.flatMap(Sheet.init(rawValue:))
+        }
     }
 
     /// Opens the evening comparison after any open sheet has gone away.

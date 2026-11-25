@@ -111,6 +111,8 @@ struct CompareView: View {
                     guard LaunchOptions().compareTour else { return }
                     try? await Task.sleep(for: .seconds(8))
                     withAnimation { proxy.scrollTo("ask", anchor: .bottom) }
+                    try? await Task.sleep(for: .seconds(7))
+                    showDraft = true
                 }
             }
         }
