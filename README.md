@@ -4,7 +4,7 @@ Heard You Say turns a contractor's spoken walkthrough of a job into estimate lin
 
 There are many "voice to estimate" apps for contractors. This one sits on the other side of the table: the person who has to compare the bids.
 
-> Status: core libraries without screens (this branch). Screens come next.
+> Status: core libraries, the iOS walkthrough screen (`ios/HeardYouSayApp`) and the Mac speech bridge for the demo. The bid comparison screen comes next.
 
 ## How it works
 
@@ -21,7 +21,7 @@ There are many "voice to estimate" apps for contractors. This one sits on the ot
 ### What leaves the phone
 
 - [TBD: one line on sentence text and the cloud switch, after the owner's decision.]
-- Audio: this code never receives or sends audio; it works on the recognized text. [TBD: audit of the iOS app once it records.]
+- Audio: on an iPhone the app hands microphone buffers to Apple's on-device `SpeechAnalyzer` and to nothing else in this code; the parser works on the recognized text. In the simulator the recognized text comes from the Mac speech bridge (`mac/hys-bridge`). [TBD: audit of audio handling on the device.]
 - `CloudLine` is the only shape a line has in the evening comparison: item, scope, unit, price, quantity, totals — no sentence text, no sentence id. Tests on both sides (Swift and TypeScript) fail if anything else rides along, and the Firestore rules refuse unknown fields.
 
 ## Repository
@@ -29,6 +29,8 @@ There are many "voice to estimate" apps for contractors. This one sits on the ot
 | Path | What |
 |---|---|
 | `ios/HeardYouSayCore` | Swift package, no Firebase dependency. `HYSCore`: estimate model, spoken-number normalizer, plausibility checks, sums in cents, checklist, Remote Config defaults. `HYSTools`: the Foundation Models tools, guided-generation spans, sentence router. |
+| `ios/HeardYouSayApp` | The iOS app (SwiftUI, iOS 26): the walkthrough screen (the contractor's sentences, the lines they became, Ask-now cards, a "?" on questionable lines, who answered each line), the "Check prices in the cloud" switch, the confirm list, and two live inputs: the iPhone microphone through `SpeechAnalyzer` + `SpeechTranscriber`, and the Mac speech bridge for the simulator. XcodeGen spec `project.yml`; the Firebase config is copied in at build time from outside the repo (`HYS_FIREBASE_PLIST`). |
+| `mac/hys-bridge` | Mac helper for the demo: plays a walkthrough recording muted, recognizes it live with Apple's on-device `SpeechTranscriber` and sends volatile and final results over a local WebSocket. |
 | `ios/HYSFirebase` | Firebase AI Logic glue (Firebase Apple SDK 12.19.3): hybrid and cloud-only sentence models, App Check debug provider, Remote Config fetch, and a command-line check `hys-smoke`. |
 | `web/core` | TypeScript for the Web table and the cloud half: zod schemas matching the Swift JSON, the normalizer, bid comparison, confirmation email, Firestore cache, Remote Config, App Check. |
 | `shared/fixtures` | Cases both sides run: spoken numbers (`spoken-numbers.json`), rate plausibility (`plausibility.json`, `gfix-rates.json`), and the synthetic walkthrough sentences used to measure the core (`hys1/`). |
@@ -44,6 +46,9 @@ cd ios/HYSFirebase && swift test
 
 # TypeScript
 cd web/core && npm ci && npm test && npx tsc --noEmit
+
+# iOS app (XcodeGen 2.48, Xcode 27): unit tests in the simulator
+cd ios/HeardYouSayApp && xcodegen generate && xcodebuild -project HeardYouSay.xcodeproj -scheme HeardYouSay -destination 'platform=iOS Simulator,name=<iOS 27 simulator>' test
 
 # Firestore rules on the emulator (needs Java 21+)
 cd firebase/rules-test && npm ci && npm test
