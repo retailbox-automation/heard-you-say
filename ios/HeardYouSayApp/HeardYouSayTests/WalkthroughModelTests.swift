@@ -228,3 +228,41 @@ struct SentenceStitchingTests {
         #expect(m.sentencesSent == 1)
     }
 }
+
+@MainActor
+@Suite("Feed — the same exclusion said twice in a row shows once")
+struct ExclusionDedupTests {
+    static let paint1 = "Paint is on you."
+    static let paint2 = "We don't do paint."
+    static let toilet = "Toilet's six-fifty, new, installed."
+    static let script: [String: [ModelSpan]] = [
+        paint1: [ModelSpan(kind: .excluded, item: "paint", scope: nil, priceWords: "", unit: .lump, qtyWords: "", question: nil)],
+        paint2: [ModelSpan(kind: .excluded, item: "Paint", scope: nil, priceWords: "", unit: .lump, qtyWords: "", question: nil)],
+        toilet: [line("toilet", "six-fifty")],
+    ]
+
+    private func model() -> WalkthroughModel {
+        let device = ScriptedSentenceModel(.device, Self.script)
+        let m = WalkthroughModel(config: .default, models: SentenceModels(hybrid: device, localOnly: device, cloud: nil), ledger: CallLedger(),
+                                 online: { true }, defaults: UserDefaults(suiteName: "hys-test-\(UUID().uuidString)")!)
+        m.checkPricesInCloud = false
+        return m
+    }
+
+    @Test func anExclusionRepeatedByTheNextSentenceIsShownOnce() async {
+        let m = model()
+        m.receive(.final(text: Self.paint1, start: 50.7, end: 51.5))
+        m.receive(.final(text: Self.paint2, start: 51.5, end: 52.4))
+        await m.waitUntilIdle()
+        #expect(m.entries.map { $0.bubbles.map(\.text) } == [["Not in this price · Paint"], []])
+    }
+
+    @Test func theSameExclusionLaterOnIsShownAgain() async {
+        let m = model()
+        m.receive(.final(text: Self.paint1, start: 10, end: 11))
+        m.receive(.final(text: Self.toilet, start: 20, end: 21))
+        m.receive(.final(text: Self.paint2, start: 30, end: 31))
+        await m.waitUntilIdle()
+        #expect(m.entries.map { $0.bubbles.filter { $0.kind == .excluded }.count } == [1, 0, 1])
+    }
+}

@@ -383,9 +383,21 @@ final class WalkthroughModel {
 
     private func rebuild() {
         var firstAdded = true
+        // "Paint is on you." + "We don't do paint.": the recognizer cut one thought in two and both halves exclude paint.
+        var previousExclusions: Set<String> = []
         for i in entries.indices {
-            guard let r = entries[i].result else { entries[i].bubbles = []; continue }
-            entries[i].bubbles = FeedBuilder.bubbles(for: r, phase: entries[i].phase, firstAdded: firstAdded)
+            guard let r = entries[i].result else {
+                entries[i].bubbles = []
+                previousExclusions = []
+                continue
+            }
+            var seen = previousExclusions
+            let built = FeedBuilder.bubbles(for: r, phase: entries[i].phase, firstAdded: firstAdded)
+            entries[i].bubbles = built.filter { b in
+                guard b.kind == .excluded else { return true }
+                return seen.insert(b.text.lowercased()).inserted
+            }
+            previousExclusions = Set(built.filter { $0.kind == .excluded }.map { $0.text.lowercased() })
             if entries[i].bubbles.contains(where: { $0.kind == .added }) { firstAdded = false }
         }
         var e = Estimate(label: contractor)
