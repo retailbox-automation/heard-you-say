@@ -20,7 +20,7 @@ There are many "voice to estimate" apps for contractors. This one sits on the ot
 
 ### Data flow
 
-- With "Check prices in the cloud" on (the default), the text of each sentence that contains a number is read again by Gemini through Firebase AI Logic.
+- With "Check prices in the cloud" on (the default), the text of each sentence that contains a number is read again by Gemini through Firebase AI Logic. With it off, the app sends no AI requests.
 - Audio: on an iPhone the app hands microphone buffers to Apple's on-device `SpeechAnalyzer` and to nothing else in this code; the parser works on the recognized text. In the simulator the recognized text comes from the Mac speech bridge (`mac/hys-bridge`).
 - `CloudLine` is the only shape a line has in the evening comparison: item, scope, unit, price, quantity, totals — no sentence text, no sentence id. Tests on both sides (Swift and TypeScript) fail if anything else rides along, and the Firestore rules refuse unknown fields.
 
