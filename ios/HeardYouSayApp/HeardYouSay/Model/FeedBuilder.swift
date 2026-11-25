@@ -94,6 +94,13 @@ enum FeedBuilder {
         return "Ask now: \(item.lowercased()) — \(rest)"
     }
 
+    /// One card for every required checklist item nobody mentioned by the end of the walkthrough:
+    /// "Ask now: permit — not mentioned yet", "Ask now: demo, haul-away, permit — not mentioned yet".
+    static func closingText(_ asks: [AskNow]) -> String? {
+        guard !asks.isEmpty else { return nil }
+        return "Ask now: \(asks.map { $0.item.lowercased() }.joined(separator: ", ")) — not mentioned yet"
+    }
+
     /// Where the contractor said a price (not a measure like "120 feet"), for the yellow marker.
     static func priceRanges(in text: String) -> [Range<String.Index>] {
         SpokenNumber.amounts(in: text).filter { $0.measure == nil }.map(\.range)

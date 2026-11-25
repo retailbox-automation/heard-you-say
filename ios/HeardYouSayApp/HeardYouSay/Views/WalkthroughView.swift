@@ -105,8 +105,8 @@ struct WalkthroughView: View {
                     ForEach(model.entries) { entry in
                         EntryView(speaker: model.contractor, entry: entry)
                     }
-                    ForEach(Array(model.closingAsks.enumerated()), id: \.offset) { _, ask in
-                        row(.trailing) { ResultBubble(bubble: Bubble(id: ask.id, kind: .ask, text: FeedBuilder.askText(ask))) }
+                    if let closing = FeedBuilder.closingText(model.closingAsks) {
+                        row(.trailing) { ResultBubble(bubble: Bubble(id: "closing", kind: .ask, text: closing)) }
                             .padding(.top, 8.4)
                     }
                     if model.listening == .live {

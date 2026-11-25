@@ -85,6 +85,14 @@ struct FeedBuilderTests {
         #expect(spans == ["three-fifty", "forty-two hundred"])
     }
 
+    @Test func itemsNobodyMentionedAreAskedAboutInOneCard() {
+        let one = [AskNow(item: "permit", question: "Permit: is it in the price?", reason: .notCovered)]
+        #expect(FeedBuilder.closingText(one) == "Ask now: permit — not mentioned yet")
+        let many = ["demo", "haul-away", "permit"].map { AskNow(item: $0, question: "", reason: .notCovered) }
+        #expect(FeedBuilder.closingText(many) == "Ask now: demo, haul-away, permit — not mentioned yet")
+        #expect(FeedBuilder.closingText([]) == nil)
+    }
+
     @Test func smallTalkShowsNoBubbles() {
         #expect(FeedBuilder.bubbles(for: result([]), phase: .done, firstAdded: true).isEmpty)
     }

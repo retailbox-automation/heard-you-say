@@ -97,7 +97,8 @@ final class WalkthroughModel {
     @ObservationIgnored private var persistSwitch = true
 
     init(config: HYSConfig, models: SentenceModels, ledger: CallLedger, online: @escaping @Sendable () -> Bool, defaults: UserDefaults) {
-        let on = defaults.object(forKey: Self.switchKey) as? Bool ?? config.cloudCheckEveryPrice
+        // A launch argument (`-HYSCheckPricesInCloud NO`) arrives as a string; `bool(forKey:)` reads both forms.
+        let on = defaults.object(forKey: Self.switchKey) != nil ? defaults.bool(forKey: Self.switchKey) : config.cloudCheckEveryPrice
         let flag = SharedFlag(on)
         self.config = config
         self.ledger = ledger

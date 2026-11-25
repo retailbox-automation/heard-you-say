@@ -33,6 +33,15 @@ struct WalkthroughModelTests {
         #expect(Rig().walkthrough(checkPrices: nil).checkPricesInCloud)
     }
 
+    @Test func aLaunchArgumentNOTurnsTheSwitchOff() {
+        // `-HYSCheckPricesInCloud NO` reaches UserDefaults (argument domain) as the string "NO", not a Bool.
+        let defaults = UserDefaults(suiteName: "hys-test-\(UUID().uuidString)")!
+        defaults.set("NO", forKey: WalkthroughModel.switchKey)
+        let rig = Rig()
+        let m = WalkthroughModel(config: .default, models: rig.models, ledger: rig.ledger, online: { true }, defaults: defaults)
+        #expect(!m.checkPricesInCloud)
+    }
+
     @Test func switchOffMakesNoCloudOrHybridCallsWhileLinesStillAppear() async {
         let rig = Rig()
         let m = rig.walkthrough(checkPrices: false)
