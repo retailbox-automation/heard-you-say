@@ -300,6 +300,9 @@ private func lookahead(_ toks: [Tok], _ i: Int) -> (unit: RateUnit?, measure: Me
     return (nil, nil)
 }
 
+/// Words before a bare "one" that make it a pronoun ("pick one", "the other one").
+private let pronounOneBefore: Set<String> = ["pick", "choose", "that", "this", "which", "each", "every", "any", "another", "other", "the"]
+
 private struct Found {
     var amount: SpokenAmount
     let first: Int
@@ -314,6 +317,12 @@ private func scan(_ text: String, unitHint: RateUnit?) -> [Found] {
     while i < toks.count {
         guard let r = p.read(i) else {
             i += 1
+            continue
+        }
+        // "pick one", "that one", "one of the fans": the pronoun, not a price.
+        if case .value(1, let next) = r, next == i + 1, toks[i].t == "one",
+           (i > 0 && pronounOneBefore.contains(toks[i - 1].t)) || (next < toks.count && toks[next].t == "of") {
+            i = next
             continue
         }
         let la = lookahead(toks, r.next)

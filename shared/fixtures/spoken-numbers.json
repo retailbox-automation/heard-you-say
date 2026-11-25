@@ -727,6 +727,58 @@
           null
         ]
       ]
+    },
+    {
+      "id": "APP-01",
+      "src": "app",
+      "text": "And the tile, we'll figure out once you pick one.",
+      "amounts": []
+    },
+    {
+      "id": "APP-02",
+      "src": "app",
+      "text": "One of the fans is three-fifty, that one is fine.",
+      "amounts": [
+        [
+          350,
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "id": "APP-03",
+      "src": "app",
+      "text": "Exhaust fan is one-twenty, the other one's ninety.",
+      "amounts": [
+        [
+          120,
+          null,
+          null
+        ],
+        [
+          90,
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "id": "APP-04",
+      "src": "app",
+      "text": "That's one grand for the door, and the one by the window is twelve hundred.",
+      "amounts": [
+        [
+          1000,
+          null,
+          null
+        ],
+        [
+          1200,
+          null,
+          null
+        ]
+      ]
     }
   ]
 }

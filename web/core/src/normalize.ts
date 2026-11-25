@@ -297,6 +297,9 @@ interface Found {
   last: number;
 }
 
+/** Words before a bare "one" that make it a pronoun ("pick one", "the other one"). */
+const PRONOUN_ONE_BEFORE = new Set(["pick", "choose", "that", "this", "which", "each", "every", "any", "another", "other", "the"]);
+
 function scan(text: string, unitHint: RateUnit | null): Found[] {
   const toks = tokenize(text);
   const p = new Parser(toks);
@@ -306,6 +309,12 @@ function scan(text: string, unitHint: RateUnit | null): Found[] {
     const r = p.read(i);
     if (!r) {
       i++;
+      continue;
+    }
+    // "pick one", "that one", "one of the fans": the pronoun, not a price.
+    if (r.kind === "value" && r.value === 1 && r.next === i + 1 && toks[i]!.t === "one" &&
+        ((i > 0 && PRONOUN_ONE_BEFORE.has(toks[i - 1]!.t)) || toks[r.next]?.t === "of")) {
+      i = r.next;
       continue;
     }
     const la = lookahead(toks, r.next);
