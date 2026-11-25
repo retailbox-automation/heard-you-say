@@ -1,5 +1,5 @@
 {
-  "about": "Questions for one contractor from the rows of an evening comparison. Both web/core (questions.ts) and Swift (HYSCore CompareQuestions) run these cases. Rules: a line only the other contractor has → '<Item> — is it included?'; a line this contractor named without an amount (whether or not the other one has it) → '<Item> — how much?'; the single biggest difference between two amounts (first row on a tie, none when all equal), asked of the higher side → '<Item> — why $X more?'. Order: included, how much, why more; rows in order.",
+  "about": "Questions for one contractor from the rows of an evening comparison. Both web/core (questions.ts) and Swift (HYSCore CompareQuestions) run these cases. Rules: a line only the other contractor has → '<Item> — is it included?'; a line this contractor named without an amount (whether or not the other one has it) → '<Item> — how much?'; the single biggest difference between two amounts (first row on a tie, none when all equal), asked of the higher side → '<Item> — why $X more?'. Order: included, how much, why more; rows in order. A line a contractor excluded (excluded_a / excluded_b) gets no question on that side; it is not 'how much?' and not 'is it included?'.",
   "cases": [
     {
       "name": "screen A of the evening: two gaps at B and one big difference",
@@ -239,6 +239,66 @@
           "Permit — is it included?",
           "Tile — how much?",
           "Vanity and top — why $600 more?"
+        ]
+      }
+    },
+    {
+      "name": "asked and excluded lines: asked ones get 'how much?', excluded ones nothing",
+      "comparison": {
+        "label_a": "Contractor A",
+        "label_b": "Contractor B",
+        "rows": [
+          {
+            "item": "vanity",
+            "bid_a": 4200,
+            "bid_b": 3650,
+            "missing_in": null
+          },
+          {
+            "item": "floor tile labor",
+            "bid_a": null,
+            "bid_b": 540,
+            "missing_in": null
+          },
+          {
+            "item": "paint",
+            "bid_a": null,
+            "bid_b": 300,
+            "missing_in": null,
+            "excluded_a": true
+          },
+          {
+            "item": "permit",
+            "bid_a": null,
+            "bid_b": 250,
+            "missing_in": "A"
+          },
+          {
+            "item": "shower door",
+            "bid_a": null,
+            "bid_b": null,
+            "missing_in": "B",
+            "excluded_a": true
+          }
+        ],
+        "total_a": 4200,
+        "total_b": 4740,
+        "unpriced_a": 0,
+        "unpriced_b": 0
+      },
+      "biggest": {
+        "row": 0,
+        "higher": "A",
+        "cents": 55000
+      },
+      "questions": {
+        "A": [
+          "Permit — is it included?",
+          "Floor tile labor — how much?",
+          "Vanity — why $550 more?"
+        ],
+        "B": [
+          "Shower door — is it included?"
         ]
       }
     },

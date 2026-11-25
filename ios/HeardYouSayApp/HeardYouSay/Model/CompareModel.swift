@@ -74,6 +74,7 @@ private struct ScreenLog: Encodable {
             case let .amount(v): v
             case .notPriced: "not priced yet"
             case .notMentioned: "not mentioned"
+            case .excluded: "excluded"
             }
         }
         a = "\(s.a.label) \(s.a.total) (\(s.a.detail))"

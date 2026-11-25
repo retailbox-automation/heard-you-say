@@ -24,14 +24,19 @@ public struct ComparisonRow: Codable, Sendable, Equatable {
     public var item: String
     public var bidA: Double?
     public var bidB: Double?
-    /// "A" or "B": the bid that has no line for this work.
+    /// "A" or "B": the contractor who did not name this work at all (named without an amount is not missing).
     public var missingIn: String?
+    /// The contractor said it is not in his price (true or nil).
+    public var excludedA: Bool?
+    public var excludedB: Bool?
 
-    public init(item: String, bidA: Double?, bidB: Double?, missingIn: String?) {
+    public init(item: String, bidA: Double?, bidB: Double?, missingIn: String?, excludedA: Bool? = nil, excludedB: Bool? = nil) {
         self.item = item
         self.bidA = bidA
         self.bidB = bidB
         self.missingIn = missingIn
+        self.excludedA = excludedA
+        self.excludedB = excludedB
     }
 
     enum CodingKeys: String, CodingKey {
@@ -39,6 +44,8 @@ public struct ComparisonRow: Codable, Sendable, Equatable {
         case bidA = "bid_a"
         case bidB = "bid_b"
         case missingIn = "missing_in"
+        case excludedA = "excluded_a"
+        case excludedB = "excluded_b"
     }
 }
 
@@ -81,7 +88,7 @@ public struct CompareResult: Sendable, Equatable {
 /// the model sees item names and units, never prices or speech, and only says which line of bid A matches
 /// which line of bid B. Rows, totals and counts are computed here from the bids.
 public enum BidComparison {
-    public static let promptVersion = 1
+    public static let promptVersion = 2
 
     /// Word for word the web core's COMPARE_SYSTEM (a test compares both with the shared fixture).
     public static let system = """
@@ -93,10 +100,10 @@ public enum BidComparison {
 
     public static func prompt(_ a: CloudBid, _ b: CloudBid) -> String {
         func describe(_ bid: CloudBid) -> String {
-            bid.lines.map { l in
+            (bid.lines.map { l in
                 let scope = (l.scope ?? "").isEmpty ? "" : " (\(l.scope!))"
                 return "- id \(l.id): \(l.item)\(scope), unit \(l.unit.rawValue)"
-            }.joined(separator: "\n")
+            } + (bid.open ?? []).map { "- id \($0.id): \($0.item), no amount" }).joined(separator: "\n")
         }
         return "Bid A (\(a.label)):\n\(describe(a))\n\nBid B (\(b.label)):\n\(describe(b))"
     }
@@ -111,14 +118,48 @@ public enum BidComparison {
         }
     }
 
+    /// A line with an amount, or an item named without one / excluded.
+    enum Entry {
+        case line(CloudLine)
+        case open(OpenItem)
+
+        var id: String {
+            switch self {
+            case let .line(l): l.id
+            case let .open(o): o.id
+            }
+        }
+        var item: String {
+            switch self {
+            case let .line(l): l.item
+            case let .open(o): o.item
+            }
+        }
+        var dollars: Double? {
+            if case let .line(l) = self { return l.totalCents.map { Double($0) / 100 } }
+            return nil
+        }
+        var excluded: Bool {
+            if case let .open(o) = self { return o.status == .excluded }
+            return false
+        }
+    }
+
+    static func entries(_ bid: CloudBid) -> [Entry] { bid.lines.map(Entry.line) + (bid.open ?? []).map(Entry.open) }
+
     public static func buildRows(_ a: CloudBid, _ b: CloudBid, pairs: [BidPair]) -> (rows: [ComparisonRow], problems: [String]) {
-        let byA = Dictionary(a.lines.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let byB = Dictionary(b.lines.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let byA = Dictionary(entries(a).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let byB = Dictionary(entries(b).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var usedA = Set<String>(), usedB = Set<String>()
         var problems: [String] = []
         var rows: [ComparisonRow] = []
 
-        func take(_ side: String, _ id: String?) -> CloudLine? {
+        func row(_ item: String, _ ea: Entry?, _ eb: Entry?) -> ComparisonRow {
+            ComparisonRow(item: item, bidA: ea?.dollars, bidB: eb?.dollars, missingIn: ea == nil ? "A" : eb == nil ? "B" : nil,
+                          excludedA: ea?.excluded == true ? true : nil, excludedB: eb?.excluded == true ? true : nil)
+        }
+
+        func take(_ side: String, _ id: String?) -> Entry? {
             guard let id, !id.isEmpty else { return nil }
             let line = side == "a" ? byA[id] : byB[id]
             guard let line else {
@@ -132,18 +173,15 @@ public enum BidComparison {
             }
             return line
         }
-        func dollars(_ l: CloudLine?) -> Double? { l?.totalCents.map { Double($0) / 100 } }
-
         for p in pairs {
             let la = take("a", p.aId)
             let lb = take("b", p.bId)
             guard la != nil || lb != nil else { continue }
             let named = p.item?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            rows.append(ComparisonRow(item: !named.isEmpty ? named : (la?.item ?? lb!.item), bidA: dollars(la), bidB: dollars(lb),
-                                      missingIn: la == nil ? "A" : lb == nil ? "B" : nil))
+            rows.append(row(!named.isEmpty ? named : (la?.item ?? lb!.item), la, lb))
         }
-        for l in a.lines where !usedA.contains(l.id) { rows.append(ComparisonRow(item: l.item, bidA: dollars(l), bidB: nil, missingIn: "B")) }
-        for l in b.lines where !usedB.contains(l.id) { rows.append(ComparisonRow(item: l.item, bidA: nil, bidB: dollars(l), missingIn: "A")) }
+        for e in entries(a) where !usedA.contains(e.id) { rows.append(row(e.item, e, nil)) }
+        for e in entries(b) where !usedB.contains(e.id) { rows.append(row(e.item, nil, e)) }
         return (rows, problems)
     }
 

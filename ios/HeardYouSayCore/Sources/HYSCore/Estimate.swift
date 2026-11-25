@@ -164,8 +164,46 @@ public struct Estimate: Sendable, Equatable {
 
     public func cloudBid() -> CloudBid {
         let c = cloudLines()
-        return CloudBid(label: label, lines: c, totalCents: c.compactMap(\.totalCents).reduce(0, +))
+        let open = openItems(besides: c)
+        return CloudBid(label: label, lines: c, totalCents: c.compactMap(\.totalCents).reduce(0, +), open: open.isEmpty ? nil : open)
     }
+
+    /// Questions that mean "the contractor named this work but gave no firm amount".
+    static let notPricedReasons: Set<AskNow.Reason> = [.unclearPrice, .implausiblePrice, .priceNotHeard, .cloudDisagrees]
+
+    /// Items named without a confirmed amount, and items the contractor said are not in his price: by name only, so
+    /// the evening comparison can pair them instead of calling them "not mentioned". An excluded item stays excluded.
+    func openItems(besides confirmed: [CloudLine]) -> [OpenItem] {
+        let priced = Set(confirmed.map { norm($0.item) })
+        var order: [String] = []
+        var byKey: [String: OpenItem] = [:]
+        func add(_ name: String, _ status: OpenItem.Status) {
+            let key = norm(name)
+            guard !key.isEmpty, !priced.contains(key) else { return }
+            if byKey[key] != nil {
+                if status == .excluded { byKey[key]?.status = .excluded }
+                return
+            }
+            order.append(key)
+            byKey[key] = OpenItem(id: "open-\(order.count)", item: name.trimmingCharacters(in: .whitespaces), status: status)
+        }
+        for a in asks where Self.notPricedReasons.contains(a.reason) { add(a.item, .notPriced) }
+        for x in excluded { add(x, .excluded) }
+        return order.compactMap { byKey[$0] }
+    }
+}
+
+/// An item named without an amount (`not_priced`: asked, unclear, a range) or left out of the contractor's price
+/// (`excluded`). Only the name leaves the phone.
+public struct OpenItem: Codable, Sendable, Equatable {
+    public enum Status: String, Codable, Sendable {
+        case notPriced = "not_priced"
+        case excluded
+    }
+
+    public var id: String
+    public var item: String
+    public var status: Status
 }
 
 /// The only shape a line has when it leaves the phone: no sentence text, no sentence id, no audio.
@@ -201,9 +239,11 @@ public struct CloudBid: Codable, Sendable, Equatable {
     public var label: String
     public var lines: [CloudLine]
     public var totalCents: Int64
+    /// Items named without an amount or excluded (nil when there are none).
+    public var open: [OpenItem]?
 
     enum CodingKeys: String, CodingKey {
-        case label, lines
+        case label, lines, open
         case totalCents = "total_cents"
     }
 }

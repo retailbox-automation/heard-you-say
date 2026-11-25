@@ -31,6 +31,8 @@ public enum CompareQuestions {
 
     static func amount(_ r: ComparisonRow, _ side: CompareSide) -> Double? { side == .a ? r.bidA : r.bidB }
 
+    static func excluded(_ r: ComparisonRow, _ side: CompareSide) -> Bool { (side == .a ? r.excludedA : r.excludedB) == true }
+
     /// First row on a tie; nil when every row priced on both sides has the same amount.
     public static func biggestDifference(_ c: Comparison) -> BiggestDifference? {
         var best: BiggestDifference?
@@ -47,7 +49,9 @@ public enum CompareQuestions {
     /// amount), "<Item> — why $X more?" (the biggest difference, asked of the higher side). In that order.
     public static func questions(for side: CompareSide, _ c: Comparison) -> [String] {
         let included = c.rows.filter { $0.missingIn == side.rawValue }.map { "\(label($0.item)) — is it included?" }
-        let howMuch = c.rows.filter { $0.missingIn != side.rawValue && amount($0, side) == nil }.map { "\(label($0.item)) — how much?" }
+        // Said to be not in the price: nothing to ask about it.
+        let howMuch = c.rows.filter { $0.missingIn != side.rawValue && amount($0, side) == nil && !excluded($0, side) }
+            .map { "\(label($0.item)) — how much?" }
         var why: [String] = []
         if let big = biggestDifference(c), big.higher == side {
             why = ["\(label(c.rows[big.row].item)) — why \(Money.format(cents: big.cents)) more?"]
@@ -78,6 +82,8 @@ public struct CompareSummary: Sendable, Equatable {
         case notPriced
         /// Only the other contractor has this line.
         case notMentioned
+        /// The contractor said it is not in his price.
+        case excluded
     }
 
     public struct Row: Sendable, Equatable {
@@ -103,7 +109,8 @@ public struct CompareSummary: Sendable, Equatable {
     public static func make(_ c: Comparison) -> CompareSummary {
         func side(_ s: CompareSide, _ label: String, _ total: Double) -> Side {
             let priced = c.rows.filter { CompareQuestions.amount($0, s) != nil }.count
-            let open = c.rows.count - priced
+            // Excluded lines are settled, not open.
+            let open = c.rows.count - priced - c.rows.filter { CompareQuestions.excluded($0, s) }.count
             let noun = priced == 1 ? "line" : "lines"
             let detail: String
             if c.rows.isEmpty {
@@ -117,6 +124,7 @@ public struct CompareSummary: Sendable, Equatable {
         }
         func cell(_ r: ComparisonRow, _ s: CompareSide) -> Cell {
             if r.missingIn == s.rawValue { return .notMentioned }
+            if CompareQuestions.excluded(r, s) { return .excluded }
             guard let v = CompareQuestions.amount(r, s) else { return .notPriced }
             return .amount(Money.format(dollars: v))
         }

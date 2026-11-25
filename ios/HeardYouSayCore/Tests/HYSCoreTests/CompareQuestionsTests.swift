@@ -78,6 +78,18 @@ struct CompareSummaryTests {
         #expect(s.a.detail == "no lines")
     }
 
+    @Test func askedLinesAreNotPricedAndExcludedLinesSayExcluded() throws {
+        let c = try #require(QuestionCase.load().first { $0.name.hasPrefix("asked and excluded") }).comparison
+        let s = CompareSummary.make(c)
+        #expect(s.rows.map(\.a) == [.amount("$4,200"), .notPriced, .excluded, .notMentioned, .excluded])
+        #expect(s.rows.map(\.b) == [.amount("$3,650"), .amount("$540"), .amount("$300"), .amount("$250"), .notMentioned])
+        // Excluded lines are settled, not open.
+        #expect(s.a.detail == "1 line priced · 2 open")
+        #expect(s.b.detail == "4 lines priced · 1 open")
+        #expect(s.askTitle == "Ask Contractor A tomorrow")
+        #expect(s.questions == ["Permit — is it included?", "Floor tile labor — how much?", "Vanity — why $550 more?"])
+    }
+
     @Test func theCloudCaptionSaysWhatTheCodeDoes() {
         // The model only matches item names; every amount comes from the homeowner's own lines.
         #expect(CompareSummary.cloudCaption == "Matched in the cloud · amounts from your lines")

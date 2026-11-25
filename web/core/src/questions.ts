@@ -34,8 +34,12 @@ export function biggestDifference(c: Comparison): BiggestDifference | null {
  *  "<Item> — why $X more?" (the biggest difference, asked of the higher side). */
 export function comparisonQuestions(side: Side, c: Comparison): string[] {
   const amount = (r: Comparison["rows"][number]) => (side === "A" ? r.bid_a : r.bid_b);
+  const excluded = (r: Comparison["rows"][number]) => (side === "A" ? r.excluded_a : r.excluded_b) === true;
   const included = c.rows.filter((r) => r.missing_in === side).map((r) => `${label(r.item)} — is it included?`);
-  const howMuch = c.rows.filter((r) => r.missing_in !== side && amount(r) === null).map((r) => `${label(r.item)} — how much?`);
+  // Said to be not in the price: nothing to ask about it.
+  const howMuch = c.rows
+    .filter((r) => r.missing_in !== side && amount(r) === null && !excluded(r))
+    .map((r) => `${label(r.item)} — how much?`);
   const big = biggestDifference(c);
   const why = big && big.higher === side ? [`${label(c.rows[big.row]!.item)} — why ${formatCents(big.cents)} more?`] : [];
   return [...included, ...howMuch, ...why];

@@ -161,3 +161,34 @@ struct CloudPayloadTests {
         }
     }
 }
+
+@Suite("Cloud payload — items named without an amount, or excluded, go by name only")
+struct OpenItemTests {
+    @Test func askedAndExcludedItemsAreSentByNameOnly() throws {
+        var e = Estimate(label: "Contractor A")
+        e.lines = [line("vanity and top", 4200, checked: true)]
+        e.asks = [
+            AskNow(item: "tile", question: "Tile: firm price?", reason: .unclearPrice, sentenceId: "S-0005"),
+            AskNow(item: "floor tile labor", question: "Floor tile labor: did you mean $8.50 a foot?", reason: .implausiblePrice, suggestedPrice: 8.5),
+            AskNow(item: "$8,500", question: "$8,500: what is it for?", reason: .priceWithoutItem, suggestedPrice: 8500),
+            AskNow(item: "Vanity and top", question: "Vanity and top: is material included?", reason: .materialUnknown),
+            AskNow(item: "Tile", question: "Tile: which one?", reason: .unclearPrice),
+        ]
+        e.excluded = ["paint", "Paint", "tile"]
+        let bid = e.cloudBid()
+        #expect(bid.open?.map(\.item) == ["tile", "floor tile labor", "paint"])
+        #expect(bid.open?.map(\.status) == [.excluded, .notPriced, .excluded])
+        let text = String(decoding: try JSONEncoder().encode(bid), as: UTF8.self)
+        for banned in ["S-0005", "8.5", "8500", "firm price", "sentence"] {
+            #expect(!text.contains(banned), "open items leak \(banned)")
+        }
+    }
+
+    @Test func aBidWithNothingOpenHasNoOpenKey() throws {
+        var e = Estimate(label: "Contractor A")
+        e.lines = [line("vanity", 4200, checked: true)]
+        let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(e.cloudBid())) as! [String: Any]
+        #expect(json["open"] == nil)
+    }
+}
+

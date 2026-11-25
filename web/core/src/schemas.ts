@@ -32,10 +32,20 @@ export const CloudLine = z.strictObject({
 });
 export type CloudLine = z.infer<typeof CloudLine>;
 
+/** An item the contractor named without an amount (asked, unclear, a range: `not_priced`) or left out of his price
+ *  (`excluded`). Only its name leaves the phone; it is paired by name like a line and never shown as "not mentioned". */
+export const OpenItem = z.strictObject({
+  id: z.string(),
+  item: z.string().min(1),
+  status: z.enum(["not_priced", "excluded"]),
+});
+export type OpenItem = z.infer<typeof OpenItem>;
+
 export const CloudBid = z.strictObject({
   label: z.string(),
   lines: z.array(CloudLine),
   total_cents: z.number().int(),
+  open: z.array(OpenItem).optional(),
 });
 export type CloudBid = z.infer<typeof CloudBid>;
 
@@ -55,7 +65,11 @@ export const ComparisonRow = z.strictObject({
   item: z.string(),
   bid_a: z.number().nullable(),
   bid_b: z.number().nullable(),
+  /** The contractor who did not name this work at all. Named without an amount is not "missing" (amount null). */
   missing_in: z.enum(["A", "B"]).nullable(),
+  /** The contractor said it is not in his price. */
+  excluded_a: z.boolean().optional(),
+  excluded_b: z.boolean().optional(),
 });
 export type ComparisonRow = z.infer<typeof ComparisonRow>;
 

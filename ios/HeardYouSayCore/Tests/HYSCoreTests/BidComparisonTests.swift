@@ -18,6 +18,7 @@ private actor ScriptedPairing: PairingModel {
 
 private struct Case {
     let name: String
+    let bidA: CloudBid?
     let bidB: CloudBid?
     let answer: Data
     let prompt: String
@@ -38,6 +39,7 @@ private struct CompareFixture {
         let dec = JSONDecoder()
         let cases = try (root["cases"] as! [[String: Any]]).map { c in
             Case(name: c["name"] as! String,
+                 bidA: try c["bid_a"].map { try dec.decode(CloudBid.self, from: data($0)) },
                  bidB: try c["bid_b"].map { try dec.decode(CloudBid.self, from: data($0)) },
                  answer: try data(c["model_answer"]!),
                  prompt: c["prompt"] as! String,
@@ -63,7 +65,7 @@ struct BidComparisonTests {
         #expect(f.cases.count >= 5)
         for c in f.cases {
             let model = ScriptedPairing([.success(c.answer)])
-            let r = try await BidComparison.compare(f.bidA, c.bidB ?? f.bidB, model: model)
+            let r = try await BidComparison.compare(c.bidA ?? f.bidA, c.bidB ?? f.bidB, model: model)
             let sent = await model.prompts
             #expect(sent.map(\.prompt) == [c.prompt], "\(c.name)")
             #expect(sent.map(\.system) == [f.system], "\(c.name)")

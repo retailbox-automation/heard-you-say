@@ -249,20 +249,22 @@ private struct CellView: View {
                 .minimumScaleFactor(0.7)
                 .padding(.horizontal, marked ? 4 : 0)
                 .background(marked ? Theme.highlight : .clear, in: RoundedRectangle(cornerRadius: 4))
-        case .notPriced: pill("not priced yet")
-        case .notMentioned: pill("not mentioned")
+        case .notPriced: pill("not priced yet", fill: Theme.amberB, ink: Theme.inkAmber)
+        case .notMentioned: pill("not mentioned", fill: Theme.amberB, ink: Theme.inkAmber)
+        // Settled, not a gap: a quiet lavender pill instead of the amber of open questions.
+        case .excluded: pill("excluded", fill: Theme.hex(0xe6dcf8), ink: Theme.inkMuted)
         }
     }
 
-    private func pill(_ s: String) -> some View {
+    private func pill(_ s: String, fill: Color, ink: Color) -> some View {
         Text(s)
             .font(.system(size: 12.5, weight: .semibold))
-            .foregroundStyle(Theme.inkAmber)
+            .foregroundStyle(ink)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
-            .background(Capsule().fill(Theme.amberB))
+            .background(Capsule().fill(fill))
     }
 }
 

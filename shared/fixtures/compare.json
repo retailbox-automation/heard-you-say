@@ -1,7 +1,7 @@
 {
-  "_comment": "Evening comparison cases run by both web/core (compare.fixture.test.ts) and Swift (HYSCoreTests/BidComparisonTests). The cloud model only pairs line ids; rows, totals and problems are computed by code.",
+  "_comment": "Evening comparison cases run by both web/core (compare.fixture.test.ts) and Swift (HYSCoreTests/BidComparisonTests). The cloud model only pairs line ids; rows, totals and problems are computed by code. Since prompt version 2 a bid may carry 'open' items: named without an amount (not_priced: asked, unclear, a range) or excluded by the contractor; they are paired by name like lines, never 'not mentioned'.",
   "system": "You match the lines of two home-renovation bids for the same job.\nEach line has an id, an item name, and a pricing unit. Pair a line of bid A with the line of bid B that covers the same work\n(\"vanity and top\" ~ \"vanity\", \"demo and haul-away\" ~ \"demo\"). A line with no counterpart gets a pair with only one id.\nUse every id at most once. Give each pair a short neutral item name. Do not invent ids.",
-  "prompt_version": 1,
+  "prompt_version": 2,
   "schema": {
     "type": "object",
     "properties": {
@@ -586,6 +586,189 @@
         ],
         "total_a": 8062.5,
         "total_b": 8290,
+        "unpriced_a": 0,
+        "unpriced_b": 0
+      },
+      "problems": []
+    },
+    {
+      "name": "items named without an amount or excluded are paired by name, never 'not mentioned'",
+      "bid_a": {
+        "label": "Contractor A",
+        "lines": [
+          {
+            "id": "a1",
+            "item": "vanity and top",
+            "unit": "lump",
+            "price": 4200,
+            "total_cents": 420000
+          },
+          {
+            "id": "a2",
+            "item": "demo",
+            "unit": "lump",
+            "price": 1200,
+            "total_cents": 120000
+          }
+        ],
+        "total_cents": 540000,
+        "open": [
+          {
+            "id": "open-1",
+            "item": "floor tile labor",
+            "status": "not_priced"
+          },
+          {
+            "id": "open-2",
+            "item": "glass door",
+            "status": "not_priced"
+          },
+          {
+            "id": "open-3",
+            "item": "paint",
+            "status": "excluded"
+          },
+          {
+            "id": "open-4",
+            "item": "shower door",
+            "status": "excluded"
+          }
+        ]
+      },
+      "bid_b": {
+        "label": "Contractor B",
+        "lines": [
+          {
+            "id": "b1",
+            "item": "vanity and top",
+            "unit": "lump",
+            "price": 3650,
+            "total_cents": 365000
+          },
+          {
+            "id": "b2",
+            "item": "demo and haul-away",
+            "unit": "lump",
+            "price": 1100,
+            "total_cents": 110000
+          },
+          {
+            "id": "b3",
+            "item": "floor tile labor",
+            "unit": "sq ft",
+            "price": 9,
+            "qty": 60,
+            "total_cents": 54000
+          },
+          {
+            "id": "b4",
+            "item": "glass door",
+            "unit": "lump",
+            "price": 1400,
+            "total_cents": 140000
+          },
+          {
+            "id": "b5",
+            "item": "paint",
+            "unit": "lump",
+            "price": 300,
+            "total_cents": 30000
+          },
+          {
+            "id": "b6",
+            "item": "permit",
+            "unit": "lump",
+            "price": 250,
+            "total_cents": 25000
+          }
+        ],
+        "total_cents": 724000
+      },
+      "model_answer": {
+        "pairs": [
+          {
+            "item": "vanity and top",
+            "a_id": "a1",
+            "b_id": "b1"
+          },
+          {
+            "item": "demo and haul-away",
+            "a_id": "a2",
+            "b_id": "b2"
+          },
+          {
+            "item": "floor tile labor",
+            "a_id": "open-1",
+            "b_id": "b3"
+          },
+          {
+            "item": "glass door",
+            "a_id": "open-2",
+            "b_id": "b4"
+          },
+          {
+            "item": "paint",
+            "a_id": "open-3",
+            "b_id": "b5"
+          },
+          {
+            "item": "permit",
+            "b_id": "b6"
+          }
+        ]
+      },
+      "prompt": "Bid A (Contractor A):\n- id a1: vanity and top, unit lump\n- id a2: demo, unit lump\n- id open-1: floor tile labor, no amount\n- id open-2: glass door, no amount\n- id open-3: paint, no amount\n- id open-4: shower door, no amount\n\nBid B (Contractor B):\n- id b1: vanity and top, unit lump\n- id b2: demo and haul-away, unit lump\n- id b3: floor tile labor, unit sq ft\n- id b4: glass door, unit lump\n- id b5: paint, unit lump\n- id b6: permit, unit lump",
+      "comparison": {
+        "label_a": "Contractor A",
+        "label_b": "Contractor B",
+        "rows": [
+          {
+            "item": "vanity and top",
+            "bid_a": 4200,
+            "bid_b": 3650,
+            "missing_in": null
+          },
+          {
+            "item": "demo and haul-away",
+            "bid_a": 1200,
+            "bid_b": 1100,
+            "missing_in": null
+          },
+          {
+            "item": "floor tile labor",
+            "bid_a": null,
+            "bid_b": 540,
+            "missing_in": null
+          },
+          {
+            "item": "glass door",
+            "bid_a": null,
+            "bid_b": 1400,
+            "missing_in": null
+          },
+          {
+            "item": "paint",
+            "bid_a": null,
+            "bid_b": 300,
+            "missing_in": null,
+            "excluded_a": true
+          },
+          {
+            "item": "permit",
+            "bid_a": null,
+            "bid_b": 250,
+            "missing_in": "A"
+          },
+          {
+            "item": "shower door",
+            "bid_a": null,
+            "bid_b": null,
+            "missing_in": "B",
+            "excluded_a": true
+          }
+        ],
+        "total_a": 5400,
+        "total_b": 7240,
         "unpriced_a": 0,
         "unpriced_b": 0
       },

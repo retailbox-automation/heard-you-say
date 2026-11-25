@@ -4,9 +4,9 @@ import { Schema } from "firebase/ai";
 import { cacheKey, type ComparisonCache } from "./cache";
 import type { JsonModel } from "./model";
 import { assertNoSpeech } from "./payload";
-import { CloudBid, Comparison, type CloudLine, type ComparisonRow, type Pair } from "./schemas";
+import { CloudBid, Comparison, type CloudLine, type ComparisonRow, type OpenItem, type Pair } from "./schemas";
 
-export const COMPARE_PROMPT_VERSION = 1;
+export const COMPARE_PROMPT_VERSION = 2;
 
 export const COMPARE_SYSTEM = `You match the lines of two home-renovation bids for the same job.
 Each line has an id, an item name, and a pricing unit. Pair a line of bid A with the line of bid B that covers the same work
@@ -33,20 +33,41 @@ export interface CompareResult {
 }
 
 function describeLines(bid: CloudBid): string {
-  return bid.lines.map((l) => `- id ${l.id}: ${l.item}${l.scope ? ` (${l.scope})` : ""}, unit ${l.unit}`).join("\n");
+  return [
+    ...bid.lines.map((l) => `- id ${l.id}: ${l.item}${l.scope ? ` (${l.scope})` : ""}, unit ${l.unit}`),
+    ...(bid.open ?? []).map((o) => `- id ${o.id}: ${o.item}, no amount`),
+  ].join("\n");
 }
 
 const dollars = (l: CloudLine | undefined) => (l?.total_cents === undefined ? null : l.total_cents / 100);
 
+type Entry = { kind: "line"; line: CloudLine } | { kind: "open"; open: OpenItem };
+const entryItem = (e: Entry) => (e.kind === "line" ? e.line.item : e.open.item);
+const entryDollars = (e: Entry | undefined) => (e?.kind === "line" ? dollars(e.line) : null);
+const entryExcluded = (e: Entry | undefined) => e?.kind === "open" && e.open.status === "excluded";
+
 export function buildRows(a: CloudBid, b: CloudBid, pairs: Pair[]): { rows: ComparisonRow[]; problems: string[] } {
-  const byA = new Map(a.lines.map((l) => [l.id, l]));
-  const byB = new Map(b.lines.map((l) => [l.id, l]));
+  const entries = (bid: CloudBid): Entry[] => [
+    ...bid.lines.map((line): Entry => ({ kind: "line", line })),
+    ...(bid.open ?? []).map((open): Entry => ({ kind: "open", open })),
+  ];
+  const id = (e: Entry) => (e.kind === "line" ? e.line.id : e.open.id);
+  const byA = new Map(entries(a).map((e) => [id(e), e]));
+  const byB = new Map(entries(b).map((e) => [id(e), e]));
   const usedA = new Set<string>();
   const usedB = new Set<string>();
   const problems: string[] = [];
   const rows: ComparisonRow[] = [];
+  const row = (item: string, ea: Entry | undefined, eb: Entry | undefined): ComparisonRow => ({
+    item,
+    bid_a: entryDollars(ea),
+    bid_b: entryDollars(eb),
+    missing_in: !ea ? "A" : !eb ? "B" : null,
+    ...(entryExcluded(ea) ? { excluded_a: true } : {}),
+    ...(entryExcluded(eb) ? { excluded_b: true } : {}),
+  });
 
-  const take = (side: "a" | "b", id: string | null | undefined): CloudLine | undefined => {
+  const take = (side: "a" | "b", id: string | null | undefined): Entry | undefined => {
     if (!id) return undefined;
     const map = side === "a" ? byA : byB;
     const used = side === "a" ? usedA : usedB;
@@ -67,15 +88,10 @@ export function buildRows(a: CloudBid, b: CloudBid, pairs: Pair[]): { rows: Comp
     const la = take("a", p.a_id);
     const lb = take("b", p.b_id);
     if (!la && !lb) continue;
-    rows.push({
-      item: p.item?.trim() || la?.item || lb!.item,
-      bid_a: dollars(la),
-      bid_b: dollars(lb),
-      missing_in: !la ? "A" : !lb ? "B" : null,
-    });
+    rows.push(row(p.item?.trim() || (la ? entryItem(la) : entryItem(lb!)), la, lb));
   }
-  for (const l of a.lines) if (!usedA.has(l.id)) rows.push({ item: l.item, bid_a: dollars(l), bid_b: null, missing_in: "B" });
-  for (const l of b.lines) if (!usedB.has(l.id)) rows.push({ item: l.item, bid_a: null, bid_b: dollars(l), missing_in: "A" });
+  for (const e of entries(a)) if (!usedA.has(id(e))) rows.push(row(entryItem(e), e, undefined));
+  for (const e of entries(b)) if (!usedB.has(id(e))) rows.push(row(entryItem(e), undefined, e));
   return { rows, problems };
 }
 
