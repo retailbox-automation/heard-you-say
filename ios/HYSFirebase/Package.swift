@@ -17,6 +17,7 @@ let package = Package(
         .target(name: "HYSFirebase", dependencies: [
             .product(name: "FirebaseAILogic", package: "firebase-ios-sdk"),
             .product(name: "FirebaseAppCheck", package: "firebase-ios-sdk"),
+            .product(name: "FirebaseAuth", package: "firebase-ios-sdk"),
             .product(name: "FirebaseRemoteConfig", package: "firebase-ios-sdk"),
             .product(name: "HYSCore", package: "HeardYouSayCore"),
             .product(name: "HYSTools", package: "HeardYouSayCore"),

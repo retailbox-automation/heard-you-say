@@ -2,6 +2,40 @@
   "_comment": "Evening comparison cases run by both web/core (compare.fixture.test.ts) and Swift (HYSCoreTests/BidComparisonTests). The cloud model only pairs line ids; rows, totals and problems are computed by code.",
   "system": "You match the lines of two home-renovation bids for the same job.\nEach line has an id, an item name, and a pricing unit. Pair a line of bid A with the line of bid B that covers the same work\n(\"vanity and top\" ~ \"vanity\", \"demo and haul-away\" ~ \"demo\"). A line with no counterpart gets a pair with only one id.\nUse every id at most once. Give each pair a short neutral item name. Do not invent ids.",
   "prompt_version": 1,
+  "schema": {
+    "type": "object",
+    "properties": {
+      "pairs": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "item": {
+              "type": "string",
+              "nullable": false
+            },
+            "a_id": {
+              "type": "string",
+              "nullable": false
+            },
+            "b_id": {
+              "type": "string",
+              "nullable": false
+            }
+          },
+          "nullable": false,
+          "required": [
+            "item"
+          ]
+        },
+        "nullable": false
+      }
+    },
+    "nullable": false,
+    "required": [
+      "pairs"
+    ]
+  },
   "bid_a": {
     "label": "Bid A",
     "lines": [

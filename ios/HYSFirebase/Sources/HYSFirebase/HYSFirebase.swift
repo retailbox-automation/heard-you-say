@@ -1,5 +1,6 @@
 import FirebaseAILogic
 import FirebaseAppCheck
+import FirebaseAuth
 import FirebaseCore
 import FirebaseRemoteConfig
 import Foundation
@@ -123,4 +124,35 @@ public func makeSentenceParser(config: HYSConfig, checkPricesInCloud: @escaping 
         cloud: FirebaseSentenceModel(ai: ai, kind: .cloudOnly, cloudModel: config.cloudModel),
         checkPricesInCloud: checkPricesInCloud,
         cloudAllowed: cloudAllowed)
+}
+
+/// The evening pairing call through Firebase AI Logic, Gemini only (the Web's `ONLY_IN_CLOUD`): the prompt holds
+/// item names and units, the answer is JSON `{pairs:[{item, a_id?, b_id?}]}` with the web core's schema.
+public struct FirebasePairingModel: PairingModel {
+    static let schema = Schema.object(properties: [
+        "pairs": .array(items: .object(properties: ["item": .string(), "a_id": .string(), "b_id": .string()],
+                                       optionalProperties: ["a_id", "b_id"])),
+    ])
+
+    let ai: FirebaseAI
+    public let name: String
+
+    public init(ai: FirebaseAI = .firebaseAI(backend: .googleAI()), modelName: String) {
+        self.ai = ai
+        name = modelName
+    }
+
+    public func pairJSON(prompt: String, system: String) async throws -> Data {
+        let model = ai.generativeModel(modelName: name,
+                                       generationConfig: GenerationConfig(responseMIMEType: "application/json", responseSchema: Self.schema),
+                                       systemInstruction: ModelContent(role: "system", parts: system))
+        let r = try await model.generateContent(prompt)
+        return Data((r.text ?? "").utf8)
+    }
+}
+
+/// Anonymous sign-in (Firestore paths under users/{uid} need a uid). Returns the uid.
+public func signInAnonymously() async throws -> String {
+    if let u = Auth.auth().currentUser { return u.uid }
+    return try await Auth.auth().signInAnonymously().user.uid
 }

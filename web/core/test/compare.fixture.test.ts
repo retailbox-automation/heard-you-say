@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { compareBids, COMPARE_PROMPT_VERSION, COMPARE_SYSTEM } from "../src/compare";
+import { compareBids, COMPARE_PROMPT_VERSION, COMPARE_SYSTEM, pairsSchema } from "../src/compare";
 import type { CloudBid } from "../src/schemas";
 import { ScriptedModel } from "./helpers";
 
@@ -8,6 +8,7 @@ import { ScriptedModel } from "./helpers";
 const fixture = JSON.parse(readFileSync(new URL("../../../shared/fixtures/compare.json", import.meta.url), "utf8")) as {
   system: string;
   prompt_version: number;
+  schema: unknown;
   bid_a: CloudBid;
   bid_b: CloudBid;
   cases: { name: string; bid_b?: CloudBid; model_answer: unknown; prompt: string; comparison: unknown; problems: string[] }[];
@@ -17,6 +18,10 @@ describe("compareBids — shared fixture (same cases as Swift)", () => {
   it("uses the system prompt and prompt version of the fixture", () => {
     expect(COMPARE_SYSTEM).toBe(fixture.system);
     expect(COMPARE_PROMPT_VERSION).toBe(fixture.prompt_version);
+  });
+
+  it("asks the model for the response schema of the fixture", () => {
+    expect(JSON.parse(JSON.stringify(pairsSchema.toJSON()))).toEqual(fixture.schema);
   });
 
   for (const c of fixture.cases) {

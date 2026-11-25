@@ -37,4 +37,32 @@ struct HYSFirebaseTests {
         #expect(o.projectID == "p")
         #expect(o.apiKey == "k")
     }
+
+    @Test func thePairingCallAsksForTheSameResponseSchemaAsTheWebCore() throws {
+        let fixtureURL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()  // HYSFirebase
+            .deletingLastPathComponent().deletingLastPathComponent()  // repo root
+            .appendingPathComponent("shared/fixtures/compare.json")
+        let fixture = try JSONSerialization.jsonObject(with: Data(contentsOf: fixtureURL)) as! [String: Any]
+        let encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(FirebasePairingModel.schema))
+        #expect(normalizedSchema(encoded) == normalizedSchema(fixture["schema"]!))
+    }
 }
+
+/// Schema JSON with the type names lower-cased, `required` sorted and `nullable: false` dropped
+/// (the two SDKs spell the same schema slightly differently).
+private func normalizedSchema(_ v: Any) -> NSObject {
+    if let d = v as? [String: Any] {
+        var out: [String: NSObject] = [:]
+        for (k, x) in d {
+            if k == "nullable", (x as? Bool) == false { continue }
+            if k == "type", let t = x as? String { out[k] = t.lowercased() as NSString; continue }
+            if k == "required", let r = x as? [String] { out[k] = r.sorted() as NSArray; continue }
+            out[k] = normalizedSchema(x)
+        }
+        return out as NSDictionary
+    }
+    if let a = v as? [Any] { return a.map(normalizedSchema) as NSArray }
+    return v as? NSObject ?? NSNull()
+}
+
