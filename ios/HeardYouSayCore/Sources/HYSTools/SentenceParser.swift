@@ -82,6 +82,17 @@ public struct SentenceResult: Sendable {
     /// The hybrid model's own cloud fallback counts too.
     public var textSent: Bool = false
 
+    public init(outcomes: [Outcome], source: InferenceSource, escalated: Bool = false, deviceError: String? = nil, cloudError: String? = nil,
+                checklist: Checklist? = nil, milliseconds: Double = 0) {
+        self.outcomes = outcomes
+        self.source = source
+        self.escalated = escalated
+        self.deviceError = deviceError
+        self.cloudError = cloudError
+        self.checklist = checklist
+        self.milliseconds = milliseconds
+    }
+
     public var lines: [LineItem] {
         outcomes.compactMap { if case let .line(l) = $0 { l } else { nil } }
     }

@@ -21,7 +21,7 @@ describe("compareBids — shared fixture (same cases as Swift)", () => {
   });
 
   it("asks the model for the response schema of the fixture", () => {
-    expect(JSON.parse(JSON.stringify(pairsSchema.toJSON()))).toEqual(fixture.schema);
+    expect(JSON.parse(JSON.stringify(pairsSchema))).toEqual(fixture.schema);
   });
 
   for (const c of fixture.cases) {

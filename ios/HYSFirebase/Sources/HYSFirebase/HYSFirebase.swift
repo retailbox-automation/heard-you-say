@@ -116,15 +116,21 @@ public func fetchConfig() async -> (config: HYSConfig, problems: [String]) {
 /// pass is AI Logic with the on-device model only.
 public func makeSentenceParser(config: HYSConfig, checkPricesInCloud: @escaping @Sendable () -> Bool,
                                cloudAllowed: @escaping @Sendable () -> Bool) -> SentenceParser {
-    let ai = FirebaseAI.firebaseAI(backend: .googleAI())
-    return SentenceParser.wired(
-        config: config,
-        hybrid: FirebaseSentenceModel(ai: ai, kind: .hybrid, cloudModel: config.cloudModel),
-        localOnly: FirebaseSentenceModel(ai: ai, kind: .onDeviceOnly, cloudModel: config.cloudModel),
-        cloud: FirebaseSentenceModel(ai: ai, kind: .cloudOnly, cloudModel: config.cloudModel),
-        checkPricesInCloud: checkPricesInCloud,
-        cloudAllowed: cloudAllowed)
+    let m = firebaseSentenceModels(config: config)
+    return SentenceParser.wired(config: config, hybrid: m.hybrid, localOnly: m.localOnly, cloud: m.cloud,
+                                checkPricesInCloud: checkPricesInCloud, cloudAllowed: cloudAllowed)
 }
+
+/// The three AI Logic models the router is wired with (the app wraps them to count calls).
+public func firebaseSentenceModels(config: HYSConfig) -> (hybrid: any SentenceModel, localOnly: any SentenceModel, cloud: any SentenceModel) {
+    let ai = FirebaseAI.firebaseAI(backend: .googleAI())
+    return (FirebaseSentenceModel(ai: ai, kind: .hybrid, cloudModel: config.cloudModel),
+            FirebaseSentenceModel(ai: ai, kind: .onDeviceOnly, cloudModel: config.cloudModel),
+            FirebaseSentenceModel(ai: ai, kind: .cloudOnly, cloudModel: config.cloudModel))
+}
+
+/// Firebase was configured in this process (the app skips it when GoogleService-Info.plist is absent).
+public var firebaseIsConfigured: Bool { FirebaseApp.app() != nil }
 
 /// The evening pairing call through Firebase AI Logic, Gemini only (the Web's `ONLY_IN_CLOUD`): the prompt holds
 /// item names and units, the answer is JSON `{pairs:[{item, a_id?, b_id?}]}` with the web core's schema.
