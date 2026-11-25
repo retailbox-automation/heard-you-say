@@ -43,8 +43,10 @@ final class CompareModel {
         do {
             let r = try await BidComparison.compare(bids.a, bids.b, model: pairing)
             problems = r.problems
-            state = .ready(CompareSummary.make(r.comparison))
+            let summary = CompareSummary.make(r.comparison)
+            state = .ready(summary)
             AppLog.line("HYS-COMPARE", ["rows": "\(r.comparison.rows.count)", "problems": r.problems.joined(separator: "; ")])
+            AppLog.line("HYS-COMPARE-SCREEN", ScreenLog(summary))
         } catch {
             state = .failed(error.localizedDescription)
             AppLog.line("HYS-COMPARE", ["error": error.localizedDescription])
@@ -55,5 +57,29 @@ final class CompareModel {
     var draft: ConfirmationDraft? {
         guard case let .ready(s) = state, let bids else { return nil }
         return ConfirmationDraft.make(bid: s.askSide == .a ? bids.a : bids.b, questions: s.questions)
+    }
+}
+
+/// What the comparison screen shows, as one console line (item names and amounts from the lines; no speech).
+private struct ScreenLog: Encodable {
+    let a: String
+    let b: String
+    let rows: [String]
+    let ask: String?
+    let questions: [String]
+
+    init(_ s: CompareSummary) {
+        func cell(_ c: CompareSummary.Cell) -> String {
+            switch c {
+            case let .amount(v): v
+            case .notPriced: "not priced yet"
+            case .notMentioned: "not mentioned"
+            }
+        }
+        a = "\(s.a.label) \(s.a.total) (\(s.a.detail))"
+        b = "\(s.b.label) \(s.b.total) (\(s.b.detail))"
+        rows = s.rows.map { "\($0.item) | \(cell($0.a)) | \(cell($0.b))\($0.note.map { " | " + $0 } ?? "")" }
+        ask = s.askTitle
+        questions = s.questions
     }
 }
