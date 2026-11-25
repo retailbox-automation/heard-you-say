@@ -150,3 +150,81 @@ struct WalkthroughModelTests {
         #expect(m.estimate.cloudBid().lines.map(\.item) == ["vanity and top"])
     }
 }
+
+@MainActor
+@Suite("Sentence stitching — a self-correction or a continuation that arrives as its own sentence")
+struct SentenceStitchingTests {
+    static let valve = "Shower valve is four hundred."
+    static let correction = "No, make it four-fifty."
+    static let valveMerged = "Shower valve is four hundred. No, make it four-fifty."
+    static let door = "Glass door depends on what you go with."
+    static let range = "somewhere between nine hundred and fifteen hundred."
+    static let doorMerged = "Glass door depends on what you go with. somewhere between nine hundred and fifteen hundred."
+    static let script: [String: [ModelSpan]] = [
+        valve: [line("shower valve", "four hundred")],
+        valveMerged: [line("shower valve", "four-fifty")],
+        correction: [line("labor", "four-fifty")],
+        door: [unclear("glass door", "Which glass?")],
+        doorMerged: [unclear("glass door", "Which glass?")],
+        range: [unclear("size", "Which size?")],
+    ]
+
+    private func model(checkPrices: Bool = false) -> (WalkthroughModel, ScriptedSentenceModel) {
+        let device = ScriptedSentenceModel(.device, Self.script)
+        let cloud = ScriptedSentenceModel(.cloud("gemini-3.5-flash-lite"), Self.script)
+        let m = WalkthroughModel(config: .default, models: SentenceModels(hybrid: device, localOnly: device, cloud: cloud), ledger: CallLedger(),
+                                 online: { true }, defaults: UserDefaults(suiteName: "hys-test-\(UUID().uuidString)")!)
+        m.checkPricesInCloud = checkPrices
+        return (m, device)
+    }
+
+    @Test func aCorrectionRightAfterAPriceCorrectsThatLine() async {
+        let (m, _) = model()
+        m.receive(.final(text: Self.valve, start: 44.5, end: 46.3))
+        await m.waitUntilIdle()
+        m.receive(.final(text: Self.correction, start: 46.3, end: 47.6))
+        await m.waitUntilIdle()
+        #expect(m.entries.map(\.sentence.text) == [Self.valveMerged])
+        #expect(m.estimate.lines.map(\.price) == [450])
+        #expect(m.sentencesHeard == 1)
+    }
+
+    @Test func aLowerCaseContinuationJoinsThePreviousSentence() async {
+        let (m, _) = model()
+        m.receive(.final(text: Self.door, start: 66.4, end: 68.8))
+        m.receive(.final(text: Self.range, start: 69.4, end: 71.8))
+        await m.waitUntilIdle()
+        #expect(m.entries.map(\.sentence.text) == [Self.doorMerged])
+        #expect(m.entries[0].bubbles.map(\.text) == ["Added · Glass door · not priced yet", "Ask now: glass door — which glass?"])
+    }
+
+    @Test func aCorrectionLongAfterThePreviousSentenceStandsAlone() async {
+        let (m, _) = model()
+        m.receive(.final(text: Self.valve, start: 10, end: 12))
+        m.receive(.final(text: Self.correction, start: 20, end: 21))
+        await m.waitUntilIdle()
+        #expect(m.entries.count == 2)
+    }
+
+    @Test func noChargeIsNotACorrection() {
+        #expect(!SentenceStitching.joins("No charge for the haul-away.", previousEnd: 10, start: 10.5))
+        #expect(!SentenceStitching.joins("Nice light in here.", previousEnd: 10, start: 10.5))
+        #expect(SentenceStitching.joins("No, make it 450.", previousEnd: 10, start: 10.5))
+        #expect(SentenceStitching.joins("Call it 1200.", previousEnd: 10, start: 10.5))
+        #expect(SentenceStitching.joins("No, four-fifty.", previousEnd: 10, start: 10.5))
+        #expect(SentenceStitching.joins("somewhere between 900 and 1,500.", previousEnd: 10, start: 10.5))
+        #expect(!SentenceStitching.joins("No, make it 450.", previousEnd: nil, start: 10.5))
+    }
+
+    @Test func aSentenceSentBeforeTheStitchStaysCountedAsSent() async {
+        let (m, _) = model(checkPrices: true)
+        m.receive(.final(text: Self.valve, start: 44.5, end: 46.3))
+        await m.waitUntilIdle()
+        #expect(m.sentencesSent == 1)
+        m.checkPricesInCloud = false
+        m.receive(.final(text: Self.correction, start: 46.3, end: 47.6))
+        await m.waitUntilIdle()
+        #expect(m.entries.first?.result?.textSent == false)
+        #expect(m.sentencesSent == 1)
+    }
+}

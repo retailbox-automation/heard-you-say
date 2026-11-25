@@ -32,10 +32,35 @@ enum InputMode: String, CaseIterable, Sendable {
 /// One finished sentence of the contractor and what the router made of it.
 struct SentenceEntry: Identifiable, Sendable {
     let id: String
-    let sentence: Sentence
+    var sentence: Sentence
     var phase: EntryPhase = .parsing
     var result: SentenceResult?
     var bubbles: [Bubble] = []
+    /// Seconds into the recording (from the recognizer), for stitching a follow-up onto this sentence.
+    var end: Double?
+    /// The text of an earlier reading of this sentence (before a follow-up was stitched on) went to the cloud.
+    var sentBefore = false
+}
+
+/// The recognizer sometimes ends a sentence at a pause inside it: "Shower valve is 400." + "No, make it 450.",
+/// "Glass door depends on what you go with." + "somewhere between 900 and 1,500.". Such a follow-up, said right after,
+/// is stitched onto the previous sentence and the whole sentence is read again, so a self-correction corrects that
+/// line instead of adding a second one. (App layer only: the parser of one sentence is unchanged.)
+enum SentenceStitching {
+    /// A follow-up starts within this many seconds of the previous sentence's end.
+    static let maxGap = 3.0
+    nonisolated(unsafe) static let lead = try! Regex(
+        #"^(?:(?:no|nope|sorry|wait|oh)[,.!]?\s+)?(?:make it|actually|scratch that|i mean|call it|let'?s say)\b"#).ignoresCase()
+    nonisolated(unsafe) static let noNumber = try! Regex(
+        #"^no[,.!]?\s+(?:\$?\d|a hundred|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)\b"#).ignoresCase()
+
+    static func joins(_ text: String, previousEnd: Double?, start: Double) -> Bool {
+        guard let previousEnd, start - previousEnd <= maxGap else { return false }
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // The recognizer starts a sentence it cut mid-way with a lower-case letter.
+        if let f = t.first, f.isLowercase { return true }
+        return t.prefixMatch(of: lead) != nil || t.prefixMatch(of: noNumber) != nil
+    }
 }
 
 /// Development log line `HYS-OUTCOME`: what the screen showed for one sentence.
@@ -145,7 +170,7 @@ final class WalkthroughModel {
 
     var sentencesHeard: Int { entries.count }
     /// Sentences whose text was sent to a cloud model (the hybrid model's own fallback counts too).
-    var sentencesSent: Int { entries.filter { $0.result?.textSent == true }.count }
+    var sentencesSent: Int { entries.filter { $0.sentBefore || $0.result?.textSent == true }.count }
     var heardTotalCents: Int64 { estimate.totals.totalCents }
 
     // MARK: Configuration
@@ -173,14 +198,23 @@ final class WalkthroughModel {
         case let .volatile(t):
             if listening == .waiting || listening == .idle { listening = .live }
             volatileText = t
-        case let .final(text, _, _):
+        case let .final(text, start, end):
             volatileText = ""
             let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !t.isEmpty else { return }
             if listening == .waiting || listening == .idle { listening = .live }
+            if let i = entries.indices.last, SentenceStitching.joins(t, previousEnd: entries[i].end, start: start) {
+                entries[i].sentBefore = entries[i].sentBefore || entries[i].result?.textSent == true
+                entries[i].sentence = Sentence(id: entries[i].id, text: entries[i].sentence.text + " " + t)
+                entries[i].end = end
+                entries[i].phase = .parsing
+                let s = entries[i].sentence
+                enqueue { model in await model.process(s) }
+                return
+            }
             counter += 1
             let s = Sentence(id: "S\(counter)", text: t)
-            entries.append(SentenceEntry(id: s.id, sentence: s))
+            entries.append(SentenceEntry(id: s.id, sentence: s, end: end))
             enqueue { model in await model.process(s) }
         case .ended:
             listening = .ended
