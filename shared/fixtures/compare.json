@@ -1,0 +1,561 @@
+{
+  "_comment": "Evening comparison cases run by both web/core (compare.fixture.test.ts) and Swift (HYSCoreTests/BidComparisonTests). The cloud model only pairs line ids; rows, totals and problems are computed by code.",
+  "system": "You match the lines of two home-renovation bids for the same job.\nEach line has an id, an item name, and a pricing unit. Pair a line of bid A with the line of bid B that covers the same work\n(\"vanity and top\" ~ \"vanity\", \"demo and haul-away\" ~ \"demo\"). A line with no counterpart gets a pair with only one id.\nUse every id at most once. Give each pair a short neutral item name. Do not invent ids.",
+  "prompt_version": 1,
+  "bid_a": {
+    "label": "Bid A",
+    "lines": [
+      {
+        "id": "a1",
+        "item": "vanity and top",
+        "unit": "lump",
+        "price": 4200,
+        "total_cents": 420000
+      },
+      {
+        "id": "a2",
+        "item": "floor tile",
+        "unit": "sq ft",
+        "price": 12.5,
+        "qty": 85,
+        "total_cents": 106250,
+        "includes_material": true
+      },
+      {
+        "id": "a3",
+        "item": "demo and haul-away",
+        "unit": "lump",
+        "price": 1800,
+        "total_cents": 180000
+      },
+      {
+        "id": "a4",
+        "item": "permit",
+        "unit": "lump",
+        "price": 350,
+        "total_cents": 35000
+      },
+      {
+        "id": "a5",
+        "item": "toilet",
+        "unit": "lump",
+        "price": 650,
+        "total_cents": 65000
+      }
+    ],
+    "total_cents": 806250
+  },
+  "bid_b": {
+    "label": "Bid B",
+    "lines": [
+      {
+        "id": "b1",
+        "item": "vanity",
+        "unit": "lump",
+        "price": 3900,
+        "total_cents": 390000
+      },
+      {
+        "id": "b2",
+        "item": "tile",
+        "unit": "sq ft",
+        "price": 14,
+        "qty": 85,
+        "total_cents": 119000
+      },
+      {
+        "id": "b3",
+        "item": "demo",
+        "unit": "lump",
+        "price": 1500,
+        "total_cents": 150000
+      },
+      {
+        "id": "b4",
+        "item": "toilet install",
+        "unit": "lump",
+        "price": 600,
+        "total_cents": 60000
+      },
+      {
+        "id": "b5",
+        "item": "glass shower door",
+        "unit": "lump",
+        "price": 1100,
+        "total_cents": 110000
+      }
+    ],
+    "total_cents": 829000
+  },
+  "cases": [
+    {
+      "name": "good pairs",
+      "model_answer": {
+        "pairs": [
+          {
+            "item": "vanity",
+            "a_id": "a1",
+            "b_id": "b1"
+          },
+          {
+            "item": "tile",
+            "a_id": "a2",
+            "b_id": "b2"
+          },
+          {
+            "item": "demo",
+            "a_id": "a3",
+            "b_id": "b3"
+          },
+          {
+            "item": "permit",
+            "a_id": "a4"
+          },
+          {
+            "item": "toilet",
+            "a_id": "a5",
+            "b_id": "b4"
+          },
+          {
+            "item": "glass shower door",
+            "b_id": "b5"
+          }
+        ]
+      },
+      "prompt": "Bid A (Bid A):\n- id a1: vanity and top, unit lump\n- id a2: floor tile, unit sq ft\n- id a3: demo and haul-away, unit lump\n- id a4: permit, unit lump\n- id a5: toilet, unit lump\n\nBid B (Bid B):\n- id b1: vanity, unit lump\n- id b2: tile, unit sq ft\n- id b3: demo, unit lump\n- id b4: toilet install, unit lump\n- id b5: glass shower door, unit lump",
+      "comparison": {
+        "label_a": "Bid A",
+        "label_b": "Bid B",
+        "rows": [
+          {
+            "item": "vanity",
+            "bid_a": 4200,
+            "bid_b": 3900,
+            "missing_in": null
+          },
+          {
+            "item": "tile",
+            "bid_a": 1062.5,
+            "bid_b": 1190,
+            "missing_in": null
+          },
+          {
+            "item": "demo",
+            "bid_a": 1800,
+            "bid_b": 1500,
+            "missing_in": null
+          },
+          {
+            "item": "permit",
+            "bid_a": 350,
+            "bid_b": null,
+            "missing_in": "B"
+          },
+          {
+            "item": "toilet",
+            "bid_a": 650,
+            "bid_b": 600,
+            "missing_in": null
+          },
+          {
+            "item": "glass shower door",
+            "bid_a": null,
+            "bid_b": 1100,
+            "missing_in": "A"
+          }
+        ],
+        "total_a": 8062.5,
+        "total_b": 8290,
+        "unpriced_a": 0,
+        "unpriced_b": 0
+      },
+      "problems": []
+    },
+    {
+      "name": "invented ids and double use",
+      "model_answer": {
+        "pairs": [
+          {
+            "item": "vanity",
+            "a_id": "a1",
+            "b_id": "b1"
+          },
+          {
+            "item": "vanity again",
+            "a_id": "a1",
+            "b_id": "zz"
+          },
+          {
+            "item": "made up",
+            "a_id": "nope"
+          }
+        ]
+      },
+      "prompt": "Bid A (Bid A):\n- id a1: vanity and top, unit lump\n- id a2: floor tile, unit sq ft\n- id a3: demo and haul-away, unit lump\n- id a4: permit, unit lump\n- id a5: toilet, unit lump\n\nBid B (Bid B):\n- id b1: vanity, unit lump\n- id b2: tile, unit sq ft\n- id b3: demo, unit lump\n- id b4: toilet install, unit lump\n- id b5: glass shower door, unit lump",
+      "comparison": {
+        "label_a": "Bid A",
+        "label_b": "Bid B",
+        "rows": [
+          {
+            "item": "vanity",
+            "bid_a": 4200,
+            "bid_b": 3900,
+            "missing_in": null
+          },
+          {
+            "item": "floor tile",
+            "bid_a": 1062.5,
+            "bid_b": null,
+            "missing_in": "B"
+          },
+          {
+            "item": "demo and haul-away",
+            "bid_a": 1800,
+            "bid_b": null,
+            "missing_in": "B"
+          },
+          {
+            "item": "permit",
+            "bid_a": 350,
+            "bid_b": null,
+            "missing_in": "B"
+          },
+          {
+            "item": "toilet",
+            "bid_a": 650,
+            "bid_b": null,
+            "missing_in": "B"
+          },
+          {
+            "item": "tile",
+            "bid_a": null,
+            "bid_b": 1190,
+            "missing_in": "A"
+          },
+          {
+            "item": "demo",
+            "bid_a": null,
+            "bid_b": 1500,
+            "missing_in": "A"
+          },
+          {
+            "item": "toilet install",
+            "bid_a": null,
+            "bid_b": 600,
+            "missing_in": "A"
+          },
+          {
+            "item": "glass shower door",
+            "bid_a": null,
+            "bid_b": 1100,
+            "missing_in": "A"
+          }
+        ],
+        "total_a": 8062.5,
+        "total_b": 8290,
+        "unpriced_a": 0,
+        "unpriced_b": 0
+      },
+      "problems": [
+        "a_id a1 used twice",
+        "unknown b_id zz",
+        "unknown a_id nope"
+      ]
+    },
+    {
+      "name": "empty answer",
+      "model_answer": {
+        "pairs": []
+      },
+      "prompt": "Bid A (Bid A):\n- id a1: vanity and top, unit lump\n- id a2: floor tile, unit sq ft\n- id a3: demo and haul-away, unit lump\n- id a4: permit, unit lump\n- id a5: toilet, unit lump\n\nBid B (Bid B):\n- id b1: vanity, unit lump\n- id b2: tile, unit sq ft\n- id b3: demo, unit lump\n- id b4: toilet install, unit lump\n- id b5: glass shower door, unit lump",
+      "comparison": {
+        "label_a": "Bid A",
+        "label_b": "Bid B",
+        "rows": [
+          {
+            "item": "vanity and top",
+            "bid_a": 4200,
+            "bid_b": null,
+            "missing_in": "B"
+          },
+          {
+            "item": "floor tile",
+            "bid_a": 1062.5,
+            "bid_b": null,
+            "missing_in": "B"
+          },
+          {
+            "item": "demo and haul-away",
+            "bid_a": 1800,
+            "bid_b": null,
+            "missing_in": "B"
+          },
+          {
+            "item": "permit",
+            "bid_a": 350,
+            "bid_b": null,
+            "missing_in": "B"
+          },
+          {
+            "item": "toilet",
+            "bid_a": 650,
+            "bid_b": null,
+            "missing_in": "B"
+          },
+          {
+            "item": "vanity",
+            "bid_a": null,
+            "bid_b": 3900,
+            "missing_in": "A"
+          },
+          {
+            "item": "tile",
+            "bid_a": null,
+            "bid_b": 1190,
+            "missing_in": "A"
+          },
+          {
+            "item": "demo",
+            "bid_a": null,
+            "bid_b": 1500,
+            "missing_in": "A"
+          },
+          {
+            "item": "toilet install",
+            "bid_a": null,
+            "bid_b": 600,
+            "missing_in": "A"
+          },
+          {
+            "item": "glass shower door",
+            "bid_a": null,
+            "bid_b": 1100,
+            "missing_in": "A"
+          }
+        ],
+        "total_a": 8062.5,
+        "total_b": 8290,
+        "unpriced_a": 0,
+        "unpriced_b": 0
+      },
+      "problems": [
+        "model matched no lines"
+      ]
+    },
+    {
+      "name": "rate line without a quantity",
+      "bid_b": {
+        "label": "Bid B",
+        "lines": [
+          {
+            "id": "b1",
+            "item": "vanity",
+            "unit": "lump",
+            "price": 3900,
+            "total_cents": 390000
+          },
+          {
+            "id": "b2",
+            "item": "tile",
+            "unit": "sq ft",
+            "price": 14,
+            "qty": 85,
+            "total_cents": 119000
+          },
+          {
+            "id": "b3",
+            "item": "demo",
+            "unit": "lump",
+            "price": 1500,
+            "total_cents": 150000
+          },
+          {
+            "id": "b4",
+            "item": "toilet install",
+            "unit": "lump",
+            "price": 600,
+            "total_cents": 60000
+          },
+          {
+            "id": "b5",
+            "item": "glass shower door",
+            "unit": "lump",
+            "price": 1100,
+            "total_cents": 110000
+          },
+          {
+            "id": "b6",
+            "item": "baseboard",
+            "unit": "ft",
+            "price": 3
+          }
+        ],
+        "total_cents": 829000
+      },
+      "model_answer": {
+        "pairs": [
+          {
+            "item": "vanity",
+            "a_id": "a1",
+            "b_id": "b1"
+          },
+          {
+            "item": "tile",
+            "a_id": "a2",
+            "b_id": "b2"
+          },
+          {
+            "item": "demo",
+            "a_id": "a3",
+            "b_id": "b3"
+          },
+          {
+            "item": "permit",
+            "a_id": "a4"
+          },
+          {
+            "item": "toilet",
+            "a_id": "a5",
+            "b_id": "b4"
+          },
+          {
+            "item": "glass shower door",
+            "b_id": "b5"
+          }
+        ]
+      },
+      "prompt": "Bid A (Bid A):\n- id a1: vanity and top, unit lump\n- id a2: floor tile, unit sq ft\n- id a3: demo and haul-away, unit lump\n- id a4: permit, unit lump\n- id a5: toilet, unit lump\n\nBid B (Bid B):\n- id b1: vanity, unit lump\n- id b2: tile, unit sq ft\n- id b3: demo, unit lump\n- id b4: toilet install, unit lump\n- id b5: glass shower door, unit lump\n- id b6: baseboard, unit ft",
+      "comparison": {
+        "label_a": "Bid A",
+        "label_b": "Bid B",
+        "rows": [
+          {
+            "item": "vanity",
+            "bid_a": 4200,
+            "bid_b": 3900,
+            "missing_in": null
+          },
+          {
+            "item": "tile",
+            "bid_a": 1062.5,
+            "bid_b": 1190,
+            "missing_in": null
+          },
+          {
+            "item": "demo",
+            "bid_a": 1800,
+            "bid_b": 1500,
+            "missing_in": null
+          },
+          {
+            "item": "permit",
+            "bid_a": 350,
+            "bid_b": null,
+            "missing_in": "B"
+          },
+          {
+            "item": "toilet",
+            "bid_a": 650,
+            "bid_b": 600,
+            "missing_in": null
+          },
+          {
+            "item": "glass shower door",
+            "bid_a": null,
+            "bid_b": 1100,
+            "missing_in": "A"
+          },
+          {
+            "item": "baseboard",
+            "bid_a": null,
+            "bid_b": null,
+            "missing_in": "A"
+          }
+        ],
+        "total_a": 8062.5,
+        "total_b": 8290,
+        "unpriced_a": 0,
+        "unpriced_b": 1
+      },
+      "problems": []
+    },
+    {
+      "name": "blank item name falls back to bid A's item",
+      "model_answer": {
+        "pairs": [
+          {
+            "item": " ",
+            "a_id": "a1",
+            "b_id": "b1"
+          }
+        ]
+      },
+      "prompt": "Bid A (Bid A):\n- id a1: vanity and top, unit lump\n- id a2: floor tile, unit sq ft\n- id a3: demo and haul-away, unit lump\n- id a4: permit, unit lump\n- id a5: toilet, unit lump\n\nBid B (Bid B):\n- id b1: vanity, unit lump\n- id b2: tile, unit sq ft\n- id b3: demo, unit lump\n- id b4: toilet install, unit lump\n- id b5: glass shower door, unit lump",
+      "comparison": {
+        "label_a": "Bid A",
+        "label_b": "Bid B",
+        "rows": [
+          {
+            "item": "vanity and top",
+            "bid_a": 4200,
+            "bid_b": 3900,
+            "missing_in": null
+          },
+          {
+            "item": "floor tile",
+            "bid_a": 1062.5,
+            "bid_b": null,
+            "missing_in": "B"
+          },
+          {
+            "item": "demo and haul-away",
+            "bid_a": 1800,
+            "bid_b": null,
+            "missing_in": "B"
+          },
+          {
+            "item": "permit",
+            "bid_a": 350,
+            "bid_b": null,
+            "missing_in": "B"
+          },
+          {
+            "item": "toilet",
+            "bid_a": 650,
+            "bid_b": null,
+            "missing_in": "B"
+          },
+          {
+            "item": "tile",
+            "bid_a": null,
+            "bid_b": 1190,
+            "missing_in": "A"
+          },
+          {
+            "item": "demo",
+            "bid_a": null,
+            "bid_b": 1500,
+            "missing_in": "A"
+          },
+          {
+            "item": "toilet install",
+            "bid_a": null,
+            "bid_b": 600,
+            "missing_in": "A"
+          },
+          {
+            "item": "glass shower door",
+            "bid_a": null,
+            "bid_b": 1100,
+            "missing_in": "A"
+          }
+        ],
+        "total_a": 8062.5,
+        "total_b": 8290,
+        "unpriced_a": 0,
+        "unpriced_b": 0
+      },
+      "problems": []
+    }
+  ]
+}
