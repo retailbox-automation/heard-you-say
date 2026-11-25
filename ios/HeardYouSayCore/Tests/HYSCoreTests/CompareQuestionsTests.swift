@@ -71,7 +71,7 @@ struct CompareSummaryTests {
     }
 
     @Test func noQuestionsNoCard() throws {
-        let c = try QuestionCase.load()[4].comparison
+        let c = try #require(QuestionCase.load().first { $0.name == "nothing to compare" }).comparison
         let s = CompareSummary.make(c)
         #expect(s.askTitle == nil)
         #expect(s.questions.isEmpty)

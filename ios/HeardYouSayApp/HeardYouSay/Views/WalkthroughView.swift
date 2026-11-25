@@ -83,6 +83,8 @@ struct WalkthroughView: View {
                 Text("You · homeowner")
                     .font(.system(size: 17))
                     .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                     .padding(.horizontal, 15)
                     .frame(height: 29.3)
                     .background(Capsule().fill(LinearGradient(colors: [Theme.pillYouA, Theme.pillYouB], startPoint: .leading, endPoint: .trailing)))
@@ -92,9 +94,11 @@ struct WalkthroughView: View {
                     .tracking(-0.29)
                     .foregroundStyle(Theme.hex(0x12042a))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                     .padding(.horizontal, 14)
                     .frame(height: 32.4)
                     .background(Capsule().fill(Theme.pillHeard))
+                    .layoutPriority(1)
             }
         }
         .padding(.leading, 15.1)

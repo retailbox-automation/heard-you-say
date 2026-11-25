@@ -1,5 +1,5 @@
 {
-  "about": "Questions for one contractor from the rows of an evening comparison. Both web/core (questions.ts) and Swift (HYSCore CompareQuestions) run these cases. Rules: a line only the other contractor has → '<Item> — is it included?'; a line this contractor named without an amount → '<Item> — how much?'; the single biggest difference between two amounts (first row on a tie, none when all equal), asked of the higher side → '<Item> — why $X more?'. Order: included, how much, why more; rows in order.",
+  "about": "Questions for one contractor from the rows of an evening comparison. Both web/core (questions.ts) and Swift (HYSCore CompareQuestions) run these cases. Rules: a line only the other contractor has → '<Item> — is it included?'; a line this contractor named without an amount (whether or not the other one has it) → '<Item> — how much?'; the single biggest difference between two amounts (first row on a tie, none when all equal), asked of the higher side → '<Item> — why $X more?'. Order: included, how much, why more; rows in order.",
   "cases": [
     {
       "name": "screen A of the evening: two gaps at B and one big difference",
@@ -193,6 +193,52 @@
         ],
         "B": [
           "Baseboard — how much?"
+        ]
+      }
+    },
+    {
+      "name": "a line only one contractor named, without an amount: the other is asked if it is included, this one how much",
+      "comparison": {
+        "label_a": "Contractor A",
+        "label_b": "Contractor B",
+        "rows": [
+          {
+            "item": "vanity and top",
+            "bid_a": 4200,
+            "bid_b": 4800,
+            "missing_in": null
+          },
+          {
+            "item": "permit",
+            "bid_a": 350,
+            "bid_b": null,
+            "missing_in": "B"
+          },
+          {
+            "item": "tile",
+            "bid_a": null,
+            "bid_b": null,
+            "missing_in": "A"
+          }
+        ],
+        "total_a": 4550,
+        "total_b": 4800,
+        "unpriced_a": 0,
+        "unpriced_b": 1
+      },
+      "biggest": {
+        "row": 0,
+        "higher": "B",
+        "cents": 60000
+      },
+      "questions": {
+        "A": [
+          "Tile — is it included?"
+        ],
+        "B": [
+          "Permit — is it included?",
+          "Tile — how much?",
+          "Vanity and top — why $600 more?"
         ]
       }
     },

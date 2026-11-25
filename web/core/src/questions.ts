@@ -35,7 +35,7 @@ export function biggestDifference(c: Comparison): BiggestDifference | null {
 export function comparisonQuestions(side: Side, c: Comparison): string[] {
   const amount = (r: Comparison["rows"][number]) => (side === "A" ? r.bid_a : r.bid_b);
   const included = c.rows.filter((r) => r.missing_in === side).map((r) => `${label(r.item)} — is it included?`);
-  const howMuch = c.rows.filter((r) => r.missing_in === null && amount(r) === null).map((r) => `${label(r.item)} — how much?`);
+  const howMuch = c.rows.filter((r) => r.missing_in !== side && amount(r) === null).map((r) => `${label(r.item)} — how much?`);
   const big = biggestDifference(c);
   const why = big && big.higher === side ? [`${label(c.rows[big.row]!.item)} — why ${formatCents(big.cents)} more?`] : [];
   return [...included, ...howMuch, ...why];

@@ -29,6 +29,8 @@ struct LaunchOptions {
     /// Development: confirm every heard line, and run contractor A → contractor B → comparison by itself.
     var autoConfirm: Bool
     var eveningDemo: Bool
+    /// Development: on the comparison, scroll to the questions after a moment (screenshots).
+    var compareTour: Bool
 
     init(defaults: UserDefaults = .standard, env: [String: String] = ProcessInfo.processInfo.environment) {
         let url = env["HYS_BRIDGE_URL"] ?? defaults.string(forKey: "HYSBridgeURL")
@@ -43,6 +45,7 @@ struct LaunchOptions {
         sheet = env["HYS_SHEET"] ?? defaults.string(forKey: "HYSSheet")
         autoConfirm = env["HYS_AUTOCONFIRM"] == "1" || defaults.bool(forKey: "HYSAutoConfirm")
         eveningDemo = env["HYS_EVENING_DEMO"] == "1" || defaults.bool(forKey: "HYSEveningDemo")
+        compareTour = defaults.bool(forKey: "HYSCompareTour")
     }
 }
 

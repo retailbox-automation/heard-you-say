@@ -47,7 +47,7 @@ public enum CompareQuestions {
     /// amount), "<Item> — why $X more?" (the biggest difference, asked of the higher side). In that order.
     public static func questions(for side: CompareSide, _ c: Comparison) -> [String] {
         let included = c.rows.filter { $0.missingIn == side.rawValue }.map { "\(label($0.item)) — is it included?" }
-        let howMuch = c.rows.filter { $0.missingIn == nil && amount($0, side) == nil }.map { "\(label($0.item)) — how much?" }
+        let howMuch = c.rows.filter { $0.missingIn != side.rawValue && amount($0, side) == nil }.map { "\(label($0.item)) — how much?" }
         var why: [String] = []
         if let big = biggestDifference(c), big.higher == side {
             why = ["\(label(c.rows[big.row].item)) — why \(Money.format(cents: big.cents)) more?"]

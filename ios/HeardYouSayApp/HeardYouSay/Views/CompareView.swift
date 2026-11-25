@@ -91,20 +91,28 @@ struct CompareView: View {
             .padding(24)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         case let .ready(s):
-            ScrollView {
-                VStack(spacing: 14) {
-                    HStack(spacing: 10) {
-                        TotalCard(side: s.a, accent: Theme.buttonA)
-                        TotalCard(side: s.b, accent: Theme.hex(0x4a4560))
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: 14) {
+                        HStack(spacing: 10) {
+                            TotalCard(side: s.a, accent: Theme.buttonA)
+                            TotalCard(side: s.b, accent: Theme.hex(0x4a4560))
+                        }
+                        CompareTable(rows: s.rows)
+                        if let title = s.askTitle { AskCard(title: title, questions: s.questions).id("ask") }
                     }
-                    CompareTable(rows: s.rows)
-                    if let title = s.askTitle { AskCard(title: title, questions: s.questions) }
+                    .padding(.horizontal, 12)
+                    .padding(.top, 12)
+                    .padding(.bottom, 16)
                 }
-                .padding(.horizontal, 12)
-                .padding(.top, 12)
-                .padding(.bottom, 16)
+                .scrollIndicators(.hidden)
+                .task {
+                    // Development launch option for screenshots: show the questions card after a moment.
+                    guard LaunchOptions().compareTour else { return }
+                    try? await Task.sleep(for: .seconds(8))
+                    withAnimation { proxy.scrollTo("ask", anchor: .bottom) }
+                }
             }
-            .scrollIndicators(.hidden)
         }
     }
 
@@ -120,10 +128,10 @@ struct CompareView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button { showDraft = true } label: {
                 Text("Draft confirmation email")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .fixedSize()
                     .padding(.horizontal, 16)
                     .frame(height: 48)
                     .background(Capsule().fill(LinearGradient(colors: [Theme.buttonA, Theme.buttonB], startPoint: .top, endPoint: .bottom)))
@@ -176,8 +184,8 @@ private struct TotalCard: View {
 /// The line-by-line table: item · A · B.
 private struct CompareTable: View {
     let rows: [CompareSummary.Row]
-    private let colA: CGFloat = 92
-    private let colB: CGFloat = 112
+    private let colA: CGFloat = 106
+    private let colB: CGFloat = 106
 
     var body: some View {
         VStack(spacing: 0) {
@@ -192,27 +200,30 @@ private struct CompareTable: View {
             .background(Theme.hex(0xece3fc), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
                 if i > 0 { Rectangle().fill(Theme.hex(0xe3d8f6)).frame(height: 1) }
-                HStack(alignment: .center, spacing: 0) {
-                    VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .center, spacing: 0) {
                         Text(r.item)
-                            .font(.system(size: 16.5, weight: .semibold))
+                            .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(Theme.ink)
                             .lineLimit(2)
                             .minimumScaleFactor(0.85)
-                        if let note = r.note {
-                            Text(note)
-                                .font(.system(size: 13.5, weight: .semibold))
-                                .foregroundStyle(Theme.inkAmber)
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 3)
-                                .background(Capsule().fill(Theme.amberB))
-                        }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        CellView(cell: r.a, marked: r.isBiggestDifference).frame(width: colA, alignment: .trailing)
+                        CellView(cell: r.b, marked: r.isBiggestDifference).frame(width: colB, alignment: .trailing)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    CellView(cell: r.a, marked: r.isBiggestDifference).frame(width: colA, alignment: .trailing)
-                    CellView(cell: r.b, marked: r.isBiggestDifference).frame(width: colB, alignment: .trailing)
+                    if let note = r.note {
+                        // Under the item, free of the amount columns so it never wraps.
+                        Text(note)
+                            .font(.system(size: 13.5, weight: .semibold))
+                            .foregroundStyle(Theme.inkAmber)
+                            .lineLimit(1)
+                            .fixedSize()
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 3)
+                            .background(Capsule().fill(Theme.amberB))
+                    }
                 }
-                .padding(.vertical, 9)
+                .padding(.vertical, 6)
                 .padding(.horizontal, 4)
             }
         }
@@ -243,11 +254,11 @@ private struct CellView: View {
 
     private func pill(_ s: String) -> some View {
         Text(s)
-            .font(.system(size: 13, weight: .semibold))
+            .font(.system(size: 12.5, weight: .semibold))
             .foregroundStyle(Theme.inkAmber)
             .lineLimit(1)
-            .minimumScaleFactor(0.8)
-            .padding(.horizontal, 9)
+            .minimumScaleFactor(0.7)
+            .padding(.horizontal, 8)
             .padding(.vertical, 4)
             .background(Capsule().fill(Theme.amberB))
     }
