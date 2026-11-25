@@ -313,3 +313,23 @@ struct LineBuilderTests {
         #expect(ok == n, "lossless code path expected, got \(ok)/\(n)")
     }
 }
+
+@Suite("Known defects — documented, not fixed while the speech measurement runs on a fixed commit")
+struct KnownDefectTests {
+    @Test func twoItemsCopyingTheSamePriceWordsCountOneAmountTwice() {
+        // Live bridge run 25.11 (05:21Z): for "The vanity and top installed 4200." Apple FM called add_line_item twice
+        // ("Top", "Vanity") with the same price words; the screen showed $4,200 twice. Decision 25.11: no core change until
+        // the frequency is counted on the D arm of the measurement.
+        let s = Sentence(id: "A2", text: "The vanity and top installed 4200.")
+        let spans = ["Top", "Vanity"].map {
+            ModelSpan(kind: .line, item: $0, scope: nil, priceWords: "4200", unit: .lump, qtyWords: "", question: nil)
+        }
+        let prices = LineBuilder(rules: .default).outcomes(sentence: s, spans: spans).compactMap { o -> Double? in
+            if case let .line(l) = o { return l.price } else { return nil }
+        }
+        #expect(prices == [4200, 4200], "today's behaviour, kept visible")
+        withKnownIssue("one spoken amount is counted twice when the model splits one item into two") {
+            #expect(prices.count == 1)
+        }
+    }
+}
