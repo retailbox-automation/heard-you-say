@@ -89,7 +89,7 @@ public struct SentenceResult: Sendable {
 
 /// Device first. The sentence TEXT may go to the cloud only while all three hold: the cloud is switched on
 /// in Remote Config (`cloud_enabled`), the homeowner's "Check prices in the cloud" switch is on
-/// (`checkPricesInCloud`, default `cloud_check_every_price` = false), and `cloudAllowed` says yes (network).
+/// (`checkPricesInCloud`, default `cloud_check_every_price` = true), and `cloudAllowed` says yes (network).
 /// Switch off: a questionable sentence keeps the device answer with a "?" and Ask-now cards on the phone.
 /// Switch on: every sentence with a number, and every questionable one, is read by the cloud model; a weak
 /// device answer is replaced by a better cloud answer, a confident one is compared and a disagreement becomes

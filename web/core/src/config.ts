@@ -26,7 +26,7 @@ export const DEFAULT_CONFIG: HysConfig = {
   cloud_model: "gemini-3.5-flash-lite",
   compare_model: "gemini-3.5-flash-lite",
   cloud_enabled: true,
-  cloud_check_every_price: false,
+  cloud_check_every_price: true,
   cloud_confidence_threshold: 0.6,
   cloud_timeout_ms: 8000,
   device_timeout_ms: 20000,
@@ -91,7 +91,7 @@ export function configFromRemote(values: Record<string, string>): { config: HysC
     if (b === "true" || b === "false") {
       config.cloud_check_every_price = b === "true";
     } else {
-      config.cloud_check_every_price = false; // unreadable: stays off
+      config.cloud_check_every_price = false; // unreadable: fails closed (off)
       problems.push("cloud_check_every_price");
     }
   }

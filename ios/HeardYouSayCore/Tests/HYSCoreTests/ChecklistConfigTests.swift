@@ -62,11 +62,13 @@ struct ConfigTests {
         #expect(HYSConfig.default.parseMode == .toolsSpan)
     }
 
-    @Test func checkingEveryPriceInTheCloudIsOffByDefault() {
-        #expect(HYSConfig.default.cloudCheckEveryPrice == false)
+    @Test func checkingEveryPriceInTheCloudIsOnByDefault() {
+        // Owner's decision 25.11.2026: the cloud price check is on, with the homeowner's switch to turn it off.
+        #expect(HYSConfig.default.cloudCheckEveryPrice == true)
     }
 
-    @Test func checkingEveryPriceInTheCloudCanBeSwitchedOnRemotely() throws {
+    @Test func checkingEveryPriceInTheCloudCanBeSwitchedOffRemotely() throws {
+        #expect(try HYSConfig(remoteValues: ["cloud_check_every_price": "false"]).cloudCheckEveryPrice == false)
         #expect(try HYSConfig(remoteValues: ["cloud_check_every_price": "true"]).cloudCheckEveryPrice)
     }
 

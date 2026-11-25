@@ -30,8 +30,9 @@ describe("Remote Config — defaults chosen by the core measurement", () => {
     expect(DEFAULT_CONFIG.parse_mode).toBe("tools_span");
   });
 
-  it("checking every price in the cloud is off by default", () => {
-    expect(DEFAULT_CONFIG.cloud_check_every_price).toBe(false);
+  it("checking every price in the cloud is on by default (owner's decision 25.11), switchable off", () => {
+    expect(DEFAULT_CONFIG.cloud_check_every_price).toBe(true);
+    expect(configFromRemote({ cloud_check_every_price: "false" }).config.cloud_check_every_price).toBe(false);
   });
 
   it("switch values are read without regard to case, as in Swift", () => {

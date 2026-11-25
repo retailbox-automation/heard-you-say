@@ -87,7 +87,7 @@ private func asks(_ r: SentenceResult) -> [AskNow] {
     r.outcomes.compactMap { if case let .ask(a) = $0 { a } else { nil } }
 }
 
-@Suite("SentenceParser — switch off (default): sentence text never leaves, questionable sentences get a '?'")
+@Suite("SentenceParser — switch off: sentence text never leaves, questionable sentences get a '?'")
 struct RouterSwitchOffTests {
     @Test(arguments: [ParseMode.toolsSpan, .generableSpan])
     func confidentSentenceStaysOnDeviceWithoutAQuestionMark(_ mode: ParseMode) async {

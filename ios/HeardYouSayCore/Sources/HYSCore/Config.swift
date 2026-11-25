@@ -19,8 +19,9 @@ public struct HYSConfig: Sendable, Equatable {
     public var compareModel: String
     /// Master switch for every cloud call (the on-device path keeps working).
     public var cloudEnabled: Bool
-    /// Default of the homeowner's "Check prices in the cloud" switch. While the switch is off, sentence text
-    /// is never sent anywhere: questionable sentences get a "?" and an Ask-now card on the phone.
+    /// Default of the homeowner's "Check prices in the cloud" switch (on by default, owner's decision 25.11.2026).
+    /// While the switch is off, sentence text is never sent anywhere: questionable sentences get a "?" and an
+    /// Ask-now card on the phone.
     public var cloudCheckEveryPrice: Bool
     /// A sentence whose lowest line confidence is below this goes to the cloud (when enabled and allowed).
     public var cloudConfidenceThreshold: Double
@@ -35,9 +36,9 @@ public struct HYSConfig: Sendable, Equatable {
     /// words, the number computed by code); it won on two independent sentence sets.
     public static let `default` = HYSConfig(
         parseMode: .toolsSpan, cloudModel: "gemini-3.5-flash-lite", compareModel: "gemini-3.5-flash-lite",
-        cloudEnabled: true, cloudCheckEveryPrice: false, cloudConfidenceThreshold: 0.6, plausibility: .default)
+        cloudEnabled: true, cloudCheckEveryPrice: true, cloudConfidenceThreshold: 0.6, plausibility: .default)
 
-    public init(parseMode: ParseMode, cloudModel: String, compareModel: String, cloudEnabled: Bool, cloudCheckEveryPrice: Bool = false,
+    public init(parseMode: ParseMode, cloudModel: String, compareModel: String, cloudEnabled: Bool, cloudCheckEveryPrice: Bool = true,
                 cloudConfidenceThreshold: Double, plausibility: PlausibilityRules) {
         self.parseMode = parseMode
         self.cloudModel = cloudModel
@@ -88,7 +89,7 @@ public struct HYSConfig: Sendable, Equatable {
             case "true": c.cloudCheckEveryPrice = true
             case "false": c.cloudCheckEveryPrice = false
             default:
-                c.cloudCheckEveryPrice = false  // unreadable: stays off
+                c.cloudCheckEveryPrice = false  // unreadable: fails closed (off)
                 problems.append(Key.cloudCheckEveryPrice)
             }
         }

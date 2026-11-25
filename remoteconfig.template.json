@@ -21,8 +21,8 @@
       "valueType": "BOOLEAN"
     },
     "cloud_check_every_price": {
-      "defaultValue": { "value": "false" },
-      "description": "Default of the homeowner's 'Check prices in the cloud' switch. Off: no sentence text is sent; questionable sentences get a '?' and an Ask-now card on the phone. On: every sentence with a number is checked by cloud_model and a disagreement becomes an Ask-now card.",
+      "defaultValue": { "value": "true" },
+      "description": "Default of the homeowner's 'Check prices in the cloud' switch (on by default). Off: no sentence text is sent; questionable sentences get a '?' and an Ask-now card on the phone. On: every sentence with a number is checked by cloud_model and a disagreement becomes an Ask-now card.",
       "valueType": "BOOLEAN"
     },
     "cloud_confidence_threshold": {
