@@ -56,7 +56,7 @@ public struct FirebaseSentenceModel: SentenceModel {
     }
 }
 
-/// FirebaseOptions from the project's public web config (firebase/web-config.json). The iOS app uses its own
+/// FirebaseOptions from the project's web config (a file outside the repo, see README). The iOS app uses its own
 /// GoogleService-Info.plist once it is registered; command-line checks on the Mac use this.
 public func firebaseOptions(webConfigJSON data: Data) throws -> FirebaseOptions {
     let cfg = (try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]).compactMapValues { $0 as? String }

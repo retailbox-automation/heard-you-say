@@ -48,6 +48,7 @@ There is no TestFlight build. The app runs in the iOS Simulator on a Mac, the wa
 
 1. **Firebase project (needed for the cloud check and the evening comparison; the walkthrough works without it).** In your own Firebase project (Spark plan is enough):
    - add an iOS app with bundle ID `com.retailbox.heardyousay` and download its `GoogleService-Info.plist`; keep it outside the repository;
+   - for the Web live checks in `web/core` only: add a Web app and save its config JSON as `firebase/web-config.json` (ignored by git) or point `HYS_WEB_CONFIG_FILE` to it;
    - turn on Firebase AI Logic with the Gemini Developer API, Anonymous Authentication and Cloud Firestore; deploy the rules with `firebase deploy --only firestore:rules` (uses `firebase.json` and `firestore.rules`); Remote Config is optional, the code has the same defaults as `remoteconfig.template.json`;
    - App Check: Debug builds install the App Check debug provider. On the first launch the Xcode or simulator console prints `Firebase App Check debug token: …`; add that token in the Firebase console (App Check → Apps → Manage debug tokens) or with `firebase appcheck:debugtokens:create`. You can also pass your own token at launch with `SIMCTL_CHILD_FIRAAppCheckDebugToken=<token> xcrun simctl launch …`.
 2. **Build the app:**
@@ -99,8 +100,10 @@ cd ios/HeardYouSayApp && xcodegen generate && xcodebuild -project HeardYouSay.xc
 cd firebase/rules-test && npm ci && npm test
 
 # Live checks against the Firebase project (App Check debug token in a file outside the repo)
-cd web/core && HYS_APPCHECK_DEBUG_TOKEN_FILE=… npm run live      # Auth + Firestore, no model calls
-cd web/core && HYS_APPCHECK_DEBUG_TOKEN_FILE=… npm run live:ai   # 2 Firebase AI Logic calls
+# (the web app config of your Firebase project, as JSON from the console, in firebase/web-config.json or HYS_WEB_CONFIG_FILE;
+#  both stay out of the repository)
+cd web/core && HYS_WEB_CONFIG_FILE=… HYS_APPCHECK_DEBUG_TOKEN_FILE=… npm run live      # Auth + Firestore, no model calls
+cd web/core && HYS_WEB_CONFIG_FILE=… HYS_APPCHECK_DEBUG_TOKEN_FILE=… npm run live:ai   # 2 Firebase AI Logic calls
 ```
 
 ## Firebase

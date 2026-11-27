@@ -3,7 +3,10 @@
 import { readFileSync } from "node:fs";
 import { initFirebase, startCustomAppCheck } from "../../src/firebase";
 
-export const webConfig = JSON.parse(readFileSync(new URL("../../../../firebase/web-config.json", import.meta.url), "utf8"));
+// The project's web config (from the Firebase console) is not in the repo: HYS_WEB_CONFIG_FILE points to it
+// (default firebase/web-config.json, which .gitignore keeps out).
+const webConfigFile = process.env.HYS_WEB_CONFIG_FILE ?? new URL("../../../../firebase/web-config.json", import.meta.url);
+export const webConfig = JSON.parse(readFileSync(webConfigFile, "utf8"));
 
 function debugToken(): string {
   const f = process.env.HYS_APPCHECK_DEBUG_TOKEN_FILE;

@@ -61,3 +61,6 @@ ui-debug.log*
 
 # Firebase app config is copied into the app bundle at build time from outside the repo
 GoogleService-Info.plist
+
+# The Firebase web app config stays out of the repo too (web/core live checks read HYS_WEB_CONFIG_FILE)
+firebase/web-config.json
