@@ -4,7 +4,9 @@ Heard You Say turns a contractor's spoken walkthrough of a job into estimate lin
 
 There are many "voice to estimate" apps for contractors. This one sits on the other side of the table: the person who has to compare the bids.
 
-> Status: core libraries, the iOS walkthrough screen (`ios/HeardYouSayApp`) and the Mac speech bridge for the demo. The bid comparison screen comes next.
+> Status: the iOS app (`ios/HeardYouSayApp`: walkthrough, the "Check prices in the cloud" switch, confirm list, evening comparison of two bids, confirmation email), the core libraries and the Mac speech bridge for the demo.
+>
+> The demo video was recorded in the iOS Simulator on a Mac; speech recognition and Apple Foundation Models run locally on the Mac, no cloud. Only the optional cloud price check and the evening comparison call Gemini through Firebase AI Logic.
 
 ## How it works
 
@@ -25,6 +27,47 @@ The demo runs in the iOS Simulator on a Mac (deployment target iOS 26.0, tested 
 - With "Check prices in the cloud" on (the default), the text of each sentence that contains a number is read again by Gemini through Firebase AI Logic. With it off, the walkthrough sends no AI requests (test: 0 cloud calls on 7 sentences; live run: 0 cloud calls on 15 sentences, while the same log shows 12 cloud calls with the switch on). The evening comparison still makes one Gemini call, with item names and units only.
 - Audio: on an iPhone the app hands microphone buffers to Apple's on-device `SpeechAnalyzer` and to nothing else in this code; the parser works on the recognized text. In the simulator the recognized text comes from the Mac speech bridge (`mac/hys-bridge`).
 - `CloudLine` is the only shape a line has in the evening comparison: item, scope, unit, price, quantity, totals — no sentence text, no sentence id. Tests on both sides (Swift and TypeScript) fail if anything else rides along, and the Firestore rules refuse unknown fields.
+
+## How AI was used
+
+Three model calls, all through Firebase AI Logic:
+
+| Call | Model | Code |
+|---|---|---|
+| Each finished sentence, cloud check off | Apple Foundation Models on the device, `.systemModel()` | `ios/HYSFirebase/Sources/HYSFirebase/HYSFirebase.swift:41`, with our tools from `ios/HeardYouSayCore/Sources/HYSTools/Tools.swift` |
+| Each finished sentence, cloud check on | `HybridModel(primary: .systemModel(), secondary: .geminiModel(name:))`: Apple first, Gemini only if the on-device model is unavailable; then sentences with a number, and questionable ones, are read again by Gemini (`cloud_model`) | `HYSFirebase.swift:40`, `:42`, `:126`; router `ios/HeardYouSayCore/Sources/HYSTools/SentenceParser.swift` |
+| Evening comparison of two bids | Gemini in the cloud (`compare_model`), item names and units only | Swift `HYSFirebase.swift:146-152`; Web `web/core/src/firebase.ts:55-56` (`InferenceMode.ONLY_IN_CLOUD`), `web/core/src/compare.ts` |
+
+The models read words; code does the numbers. A model copies the item and the price words ("forty-two hundred"); code turns them into 4200, checks the unit and the plausible range, and adds up the totals. In the comparison, every dollar in the table and in the email comes from the confirmed lines, not from the model.
+
+## Run it in the iOS Simulator (for judges)
+
+There is no TestFlight build. The app runs in the iOS Simulator on a Mac, the way the demo was recorded.
+
+**You need:** a Mac with Apple silicon, macOS 27 with Apple Intelligence turned on (the simulator uses the Mac's on-device model), Xcode 27.2 with an iOS 27 simulator runtime (we tested iOS 27.1 and 27.2; an iOS 26.x simulator on a macOS 27 host could not load the model), and XcodeGen 2.48 (`brew install xcodegen`).
+
+1. **Firebase project (needed for the cloud check and the evening comparison; the walkthrough works without it).** In your own Firebase project (Spark plan is enough):
+   - add an iOS app with bundle ID `com.retailbox.heardyousay` and download its `GoogleService-Info.plist`; keep it outside the repository;
+   - turn on Firebase AI Logic with the Gemini Developer API, Anonymous Authentication and Cloud Firestore; deploy the rules with `firebase deploy --only firestore:rules` (uses `firebase.json` and `firestore.rules`); Remote Config is optional, the code has the same defaults as `remoteconfig.template.json`;
+   - App Check: Debug builds install the App Check debug provider. On the first launch the Xcode or simulator console prints `Firebase App Check debug token: …`; add that token in the Firebase console (App Check → Apps → Manage debug tokens) or with `firebase appcheck:debugtokens:create`. You can also pass your own token at launch with `SIMCTL_CHILD_FIRAAppCheckDebugToken=<token> xcrun simctl launch …`.
+2. **Build the app:**
+   ```bash
+   cd ios/HeardYouSayApp && xcodegen generate
+   xcodebuild -project HeardYouSay.xcodeproj -scheme HeardYouSay -destination 'generic/platform=iOS Simulator' \
+     -derivedDataPath build/dd build HYS_FIREBASE_PLIST=/path/outside/the/repo/GoogleService-Info.plist
+   xcrun simctl boot '<iOS 27 simulator>'
+   xcrun simctl install booted build/dd/Build/Products/Debug-iphonesimulator/HeardYouSay.app
+   ```
+   Without `HYS_FIREBASE_PLIST` the app runs on the on-device model only.
+3. **Give it speech.** The simulator has no working on-device speech recognition, so `mac/hys-bridge` recognizes speech on the Mac with Apple's `SpeechTranscriber` and streams the text to the app over `ws://127.0.0.1:47800`. Any spoken recording works, for example one made with `say`:
+   ```bash
+   cd mac/hys-bridge && swift build -c release
+   say -o /tmp/walkthrough.aiff "Tile in the shower, forty-two hundred. Vanity with the top, four-fifty. Paint is on you."
+   .build/release/hys-bridge /tmp/walkthrough.aiff --wait-client
+   ```
+   Then open Heard You Say in the simulator and tap **Start listening**. The recording plays muted; lines appear as each sentence is recognized. For the evening comparison: start the bridge again with a second recording, open Settings (gear icon) → **Start Contractor B's walkthrough**, and when it ends, Settings → **Compare with Contractor B**.
+
+**What you can see without an iPhone:** everything in the demo — the walkthrough, Ask-now cards, the "Check prices in the cloud" switch, the confirm list, the comparison and the email draft. The only part that needs an iPhone is the microphone path (`InputMode.mic`: microphone buffers into `SpeechAnalyzer` on the phone); in the simulator the same recognizer runs on the Mac instead.
 
 ## Repository
 
