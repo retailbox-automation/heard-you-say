@@ -2,7 +2,7 @@
 
 Heard You Say turns a contractor's spoken walkthrough of a job into estimate line items in the **homeowner's** app (iOS), asks the questions that are still open while the contractor is in the room, and in the evening compares two contractors line by line.
 
-There are many "voice to estimate" apps for contractors. This one sits on the other side of the table: the person who has to compare the bids.
+There are many "voice to estimate" apps for contractors. This one sits on the other side of the table: the person who has to compare the bids. Home improvement contractors are a top-3 consumer complaint category at 41 US state and local agencies (Consumer Federation of America, 2024 data).
 
 **Demo video (2:32):** https://youtu.be/mhm0qv07MS0
 
@@ -27,7 +27,7 @@ Screenshots are from the iOS Simulator run recorded for the video. "halloway" in
 
 > Status: the iOS app (`ios/HeardYouSayApp`: walkthrough, the "Check prices in the cloud" switch, confirm list, evening comparison of two bids, confirmation email), the core libraries and the Mac speech bridge for the demo.
 >
-> The demo video was recorded in the iOS Simulator on a Mac; speech recognition and Apple Foundation Models run locally on the Mac, no cloud. Only the optional cloud price check and the evening comparison call Gemini through Firebase AI Logic.
+> The demo video was recorded in the iOS Simulator on a Mac; speech recognition and Apple Foundation Models run locally on the Mac, no cloud. Only the cloud price check (on by default; the homeowner can turn it off) and the evening comparison call Gemini through Firebase AI Logic.
 
 ## How it works
 
@@ -99,7 +99,7 @@ There is no TestFlight build. The app runs in the iOS Simulator on a Mac, the wa
 | `ios/HeardYouSayApp` | The iOS app (SwiftUI, iOS 26): the walkthrough screen (the contractor's sentences, the lines they became, Ask-now cards, a "?" on questionable lines, who answered each line), the "Check prices in the cloud" switch, the confirm list, and two live inputs: the device microphone through `SpeechAnalyzer` + `SpeechTranscriber`, and the Mac speech bridge for the simulator. XcodeGen spec `project.yml`; the Firebase config is copied in at build time from outside the repo (`HYS_FIREBASE_PLIST`). |
 | `mac/hys-bridge` | Mac helper for the demo: plays a walkthrough recording muted, recognizes it live with Apple's on-device `SpeechTranscriber` and sends volatile and final results over a local WebSocket. |
 | `ios/HYSFirebase` | Firebase AI Logic glue (Firebase Apple SDK 12.19.3): hybrid and cloud-only sentence models, App Check debug provider, Remote Config fetch, and a command-line check `hys-smoke`. |
-| `web/core` | TypeScript for the Web table and the cloud half: zod schemas matching the Swift JSON, the normalizer, bid comparison, confirmation email, Firestore cache, Remote Config, App Check. |
+| `web/core` | TypeScript library for the cloud half (no web UI): zod schemas matching the Swift JSON, the normalizer, bid comparison, confirmation email, Firestore cache, Remote Config, App Check. |
 | `shared/fixtures` | Cases both sides run: spoken numbers (`spoken-numbers.json`), rate plausibility (`plausibility.json`, `gfix-rates.json`), and the synthetic walkthrough sentences used to measure the core (`hys1/`). |
 | `firestore.rules`, `firebase/rules-test` | Firestore security rules and their emulator tests. |
 | `remoteconfig.template.json` | Remote Config parameters with the same defaults as the code (tests check it). |
@@ -140,7 +140,7 @@ cd web/core && HYS_WEB_CONFIG_FILE=… HYS_APPCHECK_DEBUG_TOKEN_FILE=… npm run
 What we ran into while building on Firebase AI Logic and Apple's on-device models, and what we did about it.
 
 - **`HybridModel` is gone in Firebase Apple SDK 13.x.** SDK 13.0 removed the interim Foundation Models integration (`HybridModel` and its session); the 13.x path is Apple's own `LanguageModelSession` with `GeminiLanguageModel`, which is available only on iOS 27 / macOS 27, and the device/cloud routing is then entirely the app's. The hybrid get-started page for iOS still showed `HybridModel` when we started. We stayed on **12.19.3**, the last 12.x release, which keeps `HybridModel(primary:secondary:)` with tools and guided generation on iOS 26. A spike on 13.x with the same tools worked, but gave the core nothing new, and tool calls there cost two cloud requests per sentence against one for a single guided-generation call, so the cloud check stays a single call.
-- **The iOS Simulator has the Mac's model, but not the Mac's speech.** Apple Foundation Models in the simulator run on the host: an iOS 26.5 simulator on a macOS 27.2 host reported the model as available, but generation failed (the host did not load the model for the older runtime), while an iOS 27.2 simulator answered in about 1.5 s; so we test only on iOS 27.x runtimes. On-device speech recognition did not work in the iOS 27.1/27.2 simulator at all (`SpeechTranscriber` had no locales, `DictationTranscriber` reported the model as not available, on-device `SFSpeechRecognizer` failed to start). We wrote `mac/hys-bridge`: the same `SpeechTranscriber` runs on the Mac, live, and streams the text to the app over a local WebSocket.
+- **The iOS Simulator has the Mac's model, but not the Mac's speech.** Apple Foundation Models in the simulator run on the host: an iOS 26.5 simulator on a macOS 27.2 host reported the model as available, but generation failed (the host did not load the model for the older runtime), while an iOS 27.2 simulator answered; so we test only on iOS 27.x runtimes. On-device speech recognition did not work in the iOS 27.1/27.2 simulator at all (`SpeechTranscriber` had no locales, `DictationTranscriber` reported the model as not available, on-device `SFSpeechRecognizer` failed to start). We wrote `mac/hys-bridge`: the same `SpeechTranscriber` runs on the Mac, live, and streams the text to the app over a local WebSocket.
 - **Apple's safety filter refuses some ordinary job talk.** In the core measurement on synthetic walkthrough sentences, Apple Foundation Models refused 15 of 1,162 calls (1.3 %) with "may contain unsafe or sensitive content"; sentences about asbestos were refused every time. The app treats a refusal like a failed device answer: the sentence is marked with a **?**, and with the cloud check on, Gemini reads it.
 - **`SpeechTranscriber` hears "haul-away" as "Holloway".** "Everything comes out, demo and haul-away, call it 1200" came through as "demo and Holloway", and in two of five early live runs the model then named one priced thing twice, giving two $1,200 lines (A came out $1,200 too high). Code now merges such a split into one line when the sentence holds exactly one amount and the item names stand next to each other (`mergeSplitCompound` in `LineBuilder.swift`, cases in `shared/fixtures/compound-items.json`). The misheard word itself stays visible in the line and in the email; we do not edit what was recognized.
 
