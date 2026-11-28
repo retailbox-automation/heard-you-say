@@ -16,7 +16,7 @@ What the video shows, in order (recorded in the iOS Simulator on a Mac; the walk
 4. **Evening comparison.** Two bids line by line. Gemini, through Firebase AI Logic in the cloud, only pairs the items by name and unit; every amount in the table is filled in by code from the confirmed lines. "Not priced yet" and "not mentioned" become questions for tomorrow; "excluded" is marked.
 5. **Confirmation email.** Assembled by code from a template and the contractor's confirmed lines, not written by Gemini, with the open questions at the end.
 
-To run it yourself, see [Run it in the iOS Simulator (for judges)](#run-it-in-the-ios-simulator-for-judges). The walkthrough runs without a Firebase project; the cloud check and the comparison need your own.
+**To run it yourself** (Mac with Apple silicon, Xcode 27.2, iOS 27 simulator): follow [Run it in the iOS Simulator (for judges)](#run-it-in-the-ios-simulator-for-judges) — 1) your own Firebase project with Firebase AI Logic, Anonymous Auth, Firestore and an App Check debug token; 2) build with `HYS_FIREBASE_PLIST`; 3) start the Mac speech bridge and tap **Start listening**. This repository ships no Firebase config or key: without your own Firebase project the cloud price check and the evening comparison do not answer, and the walkthrough calls Apple Foundation Models directly instead of through Firebase AI Logic.
 
 | Walkthrough with Ask-now cards | Evening comparison of two bids | Confirmation email |
 |---|---|---|
