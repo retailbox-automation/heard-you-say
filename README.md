@@ -65,7 +65,7 @@ The models read words; code does the numbers. A model copies the item and the pr
 
 There is no TestFlight build. The app runs in the iOS Simulator on a Mac, the way the demo was recorded.
 
-**You need:** a Mac with Apple silicon, macOS 27 with Apple Intelligence turned on (the simulator uses the Mac's on-device model), Xcode 27.2 with an iOS 27 simulator runtime (we tested iOS 27.1 and 27.2; an iOS 26.x simulator on a macOS 27 host could not load the model), and XcodeGen 2.48 (`brew install xcodegen`).
+**You need:** a Mac with Apple silicon, macOS 27 with Apple Intelligence turned on (the simulator uses the Mac's on-device model), Xcode 27.2 with an iOS 27 simulator runtime (we tested iOS 27.1 and 27.2; an iOS 26.x simulator on a macOS 27 host could not load the model), and, optionally, XcodeGen 2.48 (`brew install xcodegen`) — `HeardYouSay.xcodeproj` is already in the repository, so `xcodegen generate` is only needed if you change `project.yml`.
 
 1. **Firebase project (needed for the cloud check and the evening comparison; the walkthrough works without it).** In your own Firebase project (Spark plan is enough):
    - add an iOS app with bundle ID `com.retailbox.heardyousay` and download its `GoogleService-Info.plist`; keep it outside the repository;
@@ -87,7 +87,9 @@ There is no TestFlight build. The app runs in the iOS Simulator on a Mac, the wa
    say -o /tmp/walkthrough.aiff "Tile in the shower, forty-two hundred. Vanity with the top, four-fifty. Paint is on you."
    .build/release/hys-bridge /tmp/walkthrough.aiff --wait-client
    ```
-   Then open Heard You Say in the simulator and tap **Start listening**. The recording plays muted; lines appear as each sentence is recognized. For the evening comparison: start the bridge again with a second recording, open Settings (gear icon) → **Start Contractor B's walkthrough**, and when it ends, Settings → **Compare with Contractor B**.
+   Then open Heard You Say in the simulator and tap **Start listening**. The recording plays muted; lines appear as each sentence is recognized. When it ends, tap **Show Contractor A to confirm** and tap each line to confirm it (only confirmed lines are compared). For the evening comparison: start the bridge again with a second recording, open Settings (gear icon) → **Start Contractor B's walkthrough**, tap **Start listening** again, and when it ends tap **Show Contractor B to confirm** and confirm the lines; then Settings → **Compare with Contractor B**. Without confirmed lines from both contractors the app says "Confirm the lines with both contractors first".
+
+**Without the on-device model** (Apple Intelligence off, or an iOS 26 simulator): the app does not crash, but sentences with a price become Ask-now questions (for example "Ask now: $4,200 — what is it for?") instead of lines.
 
 **What you can see without an iPhone:** everything in the demo — the walkthrough, Ask-now cards, the "Check prices in the cloud" switch, the confirm list, the comparison and the email draft. The only part that needs an iPhone is the microphone path (`InputMode.mic`: microphone buffers into `SpeechAnalyzer` on the phone); in the simulator the same recognizer runs on the Mac instead.
 
