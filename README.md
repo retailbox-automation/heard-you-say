@@ -6,6 +6,10 @@ There are many "voice to estimate" apps for contractors. This one sits on the ot
 
 **Demo video (2:32):** https://youtu.be/mhm0qv07MS0
 
+## No Mac? See a full run
+
+You do not need a Mac to judge Heard You Say. The demo video (https://youtu.be/mhm0qv07MS0, 2:32) is recorded in the iOS Simulator and shows the whole path: the walkthrough, the Ask-now cards, the evening comparison of two bids and the confirmation email. The steps in [Judge it in 90 seconds](#judge-it-in-90-seconds) follow it in order, and the screenshots there are from the run recorded for the video. It is a recording, not a hosted app.
+
 ## Judge it in 90 seconds
 
 What the video shows, in order (recorded in the iOS Simulator on a Mac; the walkthrough audio is a recording with synthetic voices, played muted, and the text on screen is what Apple's `SpeechTranscriber` recognized from it live):
